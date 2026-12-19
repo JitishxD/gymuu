@@ -113,8 +113,8 @@ Category filters are applied to the bundled exercise JSON like this:
 ### Prerequisites
 
 - **Android Studio**
-- **JDK 11** or higher
-- **Android SDK** with API 36 installed
+- **JDK 21** for the Gradle daemon
+- **Android SDK** with API 37.2 installed
 
 ### Build & Run
 
@@ -136,7 +136,7 @@ You can also open the project in Android Studio and click **Run**.
 
 ### Release Build
 
-The release build type has code shrinking (`isMinifyEnabled`) and resource shrinking (`isShrinkResources`) enabled with ProGuard:
+The release build enables R8 code and resource shrinking with Android's default keep rules.
 
 ```bash
 ./gradlew assembleRelease
