@@ -65,43 +65,43 @@ internal fun WorkoutBulkActionBar(
     FlowRow(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(7.dp))
             .background(GymuuCard)
-            .border(BorderStroke(1.dp, GymuuBorder), RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .border(BorderStroke(1.dp, GymuuBorder), RoundedCornerShape(7.dp))
+            .padding(horizontal = 9.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = statusText,
             color = if (hasSelection || canPaste) Color.White else GymuuMuted,
-            fontSize = 14.sp,
-            letterSpacing = 1.sp,
+            fontSize = 12.sp,
+            letterSpacing = 0.8.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         FlowRow {
             if (selectionMode) {
                 CompactIconButton(enabled = canSelectAll, onClick = onSelectAll) {
-                    Icon(Icons.Default.SelectAll, contentDescription = "Select all exercises", tint = actionTint(canSelectAll), modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.SelectAll, contentDescription = "Select all exercises", tint = actionTint(canSelectAll), modifier = Modifier.size(20.dp))
                 }
                 CompactIconButton(enabled = hasSelection, onClick = onCopy) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy selected exercises", tint = actionTint(hasSelection), modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy selected exercises", tint = actionTint(hasSelection), modifier = Modifier.size(20.dp))
                 }
                 CompactIconButton(enabled = hasSelection, onClick = onCut) {
-                    Icon(Icons.Default.ContentCut, contentDescription = "Cut selected exercises", tint = actionTint(hasSelection), modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.ContentCut, contentDescription = "Cut selected exercises", tint = actionTint(hasSelection), modifier = Modifier.size(20.dp))
                 }
                 CompactIconButton(enabled = hasSelection, onClick = onDelete) {
-                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete selected exercises", tint = if (hasSelection) GymuuDanger else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete selected exercises", tint = if (hasSelection) GymuuDanger else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
                 }
             }
             if (canPaste) {
                 CompactIconButton(onClick = onPaste) {
-                    Icon(Icons.Default.ContentPaste, contentDescription = "Paste exercises", tint = Color.White, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.ContentPaste, contentDescription = "Paste exercises", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
             CompactIconButton(onClick = onClear) {
-                Icon(Icons.Default.Close, contentDescription = "Close bulk actions", tint = Color.White, modifier = Modifier.size(22.dp))
+                Icon(Icons.Default.Close, contentDescription = "Close bulk actions", tint = Color.White, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -122,13 +122,13 @@ internal fun PastePlacementDialog(
         onDismissRequest = onDismiss,
         containerColor = GymuuCard,
         title = {
-            Text("PASTE EXERCISES", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text("PASTE EXERCISES", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         },
         text = {
             Text(
                 text = "Paste $copiedLabel before or after $exerciseLabel?",
                 color = GymuuMuted,
-                fontSize = 15.sp
+                fontSize = 12.sp
             )
         },
         confirmButton = {

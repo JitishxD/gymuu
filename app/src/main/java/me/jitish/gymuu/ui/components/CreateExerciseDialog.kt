@@ -152,9 +152,9 @@ internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Uni
     }
 
     Dialog(onDismissRequest = ::dismiss) {
-        Surface(shape = RoundedCornerShape(28.dp), color = GymuuCard, border = BorderStroke(1.dp, GymuuBorder), modifier = Modifier.fillMaxWidth()) {
+        Surface(shape = RoundedCornerShape(25.dp), color = GymuuCard, border = BorderStroke(1.dp, GymuuBorder), modifier = Modifier.fillMaxWidth()) {
             if (saving != null) {
-                Column(Modifier.padding(22.dp)) {
+                Column(Modifier.padding(20.dp)) {
                     Text("Saving media…", color = Color.White)
                     TextButton(onClick = ::dismiss) { Text("CANCEL", color = Color.White) }
                 }
@@ -162,31 +162,31 @@ internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Uni
             }
             Column(
                 Modifier
-                    .padding(22.dp)
+                    .padding(20.dp)
                     .verticalScroll(scroll),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
                     if (initial == null) "CREATE EXERCISE" else "EDIT EXERCISE",
                     color = Color.White,
-                    fontSize = 24.sp,
+                    fontSize = 19.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 GymuuInput(label = "NAME", value = name, onValueChange = { name = it }, placeholder = "e.g. Bench Press", autoFocus = copyError == null)
                 Column {
-                    Text("SETS", color = GymuuMuted, fontSize = 14.sp, letterSpacing = 1.sp)
+                    Text("SETS", color = GymuuMuted, fontSize = 12.sp, letterSpacing = 0.8.sp)
                     Box {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 58.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(1.dp, GymuuBorder, RoundedCornerShape(10.dp))
+                                .heightIn(min = 52.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .border(1.dp, GymuuBorder, RoundedCornerShape(9.dp))
                                 .clickable { expanded = true }
-                                .padding(horizontal = 16.dp),
+                                .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(sets.toString(), color = Color.White, fontSize = 20.sp, modifier = Modifier.weight(1f))
+                            Text(sets.toString(), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
                             Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = GymuuMuted)
                         }
                         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.background(GymuuCardAlt)) {
@@ -215,22 +215,22 @@ internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Uni
                     trailing = { Icon(Icons.Default.Timer, contentDescription = null, tint = GymuuMuted) },
                     helper = if (validRest) null else "Use minutes or minutes:seconds, for example 1:30."
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("MEDIA", color = GymuuMuted, fontSize = 14.sp, letterSpacing = 1.sp)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("MEDIA", color = GymuuMuted, fontSize = 12.sp, letterSpacing = 0.8.sp)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         MediaModeButton(
                             label = "UPLOAD",
                             icon = Icons.Default.UploadFile,
                             selected = mediaMode == MEDIA_MODE_UPLOAD,
                             onClick = { mediaMode = MEDIA_MODE_UPLOAD },
-                            modifier = Modifier.weight(1f).widthIn(min = 126.dp)
+                            modifier = Modifier.weight(1f).widthIn(min = 113.dp)
                         )
                         MediaModeButton(
                             label = "LINK",
                             icon = Icons.Default.Link,
                             selected = mediaMode == MEDIA_MODE_LINK,
                             onClick = { mediaMode = MEDIA_MODE_LINK },
-                            modifier = Modifier.weight(1f).widthIn(min = 126.dp)
+                            modifier = Modifier.weight(1f).widthIn(min = 113.dp)
                         )
                     }
                     if (mediaMode == MEDIA_MODE_UPLOAD) {
@@ -252,13 +252,13 @@ internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Uni
                         )
                     }
                     if (selectedMediaUrl.isNotBlank()) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             Icon(Icons.Default.AttachFile, contentDescription = null, tint = GymuuMuted)
                             Text(
                                 mediaAttachmentLabel(selectedMediaUrl, selectedMediaMimeType),
                                 color = GymuuMuted,
-                                fontSize = 13.sp,
-                                letterSpacing = 1.sp,
+                                fontSize = 11.sp,
+                                letterSpacing = 0.8.sp,
                                 modifier = Modifier.weight(1f)
                             )
                             TextButton(onClick = {
@@ -269,20 +269,20 @@ internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Uni
                                 mediaRemoved = true
                             }) {
                                 Icon(Icons.Default.Close, contentDescription = null, tint = GymuuMuted)
-                                Text("REMOVE", color = GymuuMuted, letterSpacing = 1.sp)
+                                Text("REMOVE", color = GymuuMuted, letterSpacing = 0.8.sp)
                             }
                         }
                     }
                     if (validatingMedia) {
-                        Text("Checking media…", color = GymuuMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text("Checking media…", color = GymuuMuted, fontSize = 11.sp, lineHeight = 15.sp)
                     }
                     (mediaErrorMessage ?: copyError)?.let { message ->
-                        Text(message, color = GymuuDanger, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text(message, color = GymuuDanger, fontSize = 11.sp, lineHeight = 15.sp)
                     }
                 }
-                Spacer(Modifier.heightIn(min = 16.dp))
+                Spacer(Modifier.heightIn(min = 14.dp))
                 FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = ::dismiss) { Text("CANCEL", color = Color.White, letterSpacing = 1.sp) }
+                    TextButton(onClick = ::dismiss) { Text("CANCEL", color = Color.White, letterSpacing = 0.8.sp) }
                     TextButton(enabled = canConfirm, onClick = {
                         if (saving != null) return@TextButton
                         val draft = CreateExerciseDraft(
@@ -300,7 +300,7 @@ internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Uni
                                 }
                             }
                         }
-                    }) { Text("CONFIRM", color = if (canConfirm) Color.White else GymuuMuted, letterSpacing = 1.sp) }
+                    }) { Text("CONFIRM", color = if (canConfirm) Color.White else GymuuMuted, letterSpacing = 0.8.sp) }
                 }
             }
         }
@@ -310,7 +310,7 @@ internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Uni
 @Composable
 private fun MediaModeButton(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(9.dp),
         color = if (selected) Color.White else Color(0xFF151515),
         border = BorderStroke(1.dp, if (selected) Color.White else GymuuBorder),
         modifier = modifier
@@ -318,12 +318,12 @@ private fun MediaModeButton(label: String, icon: ImageVector, selected: Boolean,
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp),
+            modifier = Modifier.padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Icon(icon, contentDescription = null, tint = if (selected) Color.Black else Color.White)
-            Text(label, color = if (selected) Color.Black else Color.White, fontSize = 13.sp, letterSpacing = 1.sp)
+            Text(label, color = if (selected) Color.Black else Color.White, fontSize = 11.sp, letterSpacing = 0.8.sp)
         }
     }
 }

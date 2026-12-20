@@ -67,18 +67,18 @@ internal fun AlertPermissionsPanel() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(7.dp))
             .background(GymuuCard)
-            .border(1.dp, GymuuBorder, RoundedCornerShape(8.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .border(1.dp, GymuuBorder, RoundedCornerShape(7.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
-        Text("Rest alerts", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text("Rest alerts", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         if (!notificationsAllowed) {
             Text(
                 "Notifications are off, so Gymuu can't alert you when rest ends in the background.",
                 color = GymuuMuted,
-                fontSize = 14.sp
+                fontSize = 12.sp
             )
             PanelButton("ENABLE NOTIFICATIONS") {
                 openSettings(
@@ -93,7 +93,7 @@ internal fun AlertPermissionsPanel() {
             Text(
                 "Without \"Alarms & reminders\", Android may deliver the rest-done alert minutes late.",
                 color = GymuuMuted,
-                fontSize = 14.sp
+                fontSize = 12.sp
             )
             PanelButton("ALLOW EXACT ALARMS") {
                 openSettings(
@@ -115,7 +115,7 @@ private fun PanelButton(label: String, onClick: () -> Unit) {
             containerColor = Color.White,
             contentColor = Color.Black
         ),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(7.dp),
         modifier = Modifier.fillMaxWidth()
-    ) { Text(label, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp) }
+    ) { Text(label, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp) }
 }

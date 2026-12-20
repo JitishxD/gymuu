@@ -110,13 +110,13 @@ internal fun CustomExerciseVideoPlayer(url: String, modifier: Modifier, fullscre
             ) {
                 Icon(
                     Icons.Default.FitnessCenter, contentDescription = "Video unavailable. Tap to retry",
-                    tint = Color.White, modifier = Modifier.size(34.dp)
+                    tint = Color.White, modifier = Modifier.size(31.dp)
                 )
             }
             return@Box
         }
         if (loading) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
+            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(25.dp))
         }
         if (!fullscreen) {
             Box(Modifier.fillMaxSize().clickable(onClickLabel = "Play or pause media") {
@@ -128,7 +128,7 @@ internal fun CustomExerciseVideoPlayer(url: String, modifier: Modifier, fullscre
                     if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
                     contentDescription = if (playing) "Pause media" else "Play media",
                     tint = Color.White,
-                    modifier = Modifier.size(62.dp).background(Color.Black.copy(alpha = 0.58f), CircleShape).padding(19.dp)
+                    modifier = Modifier.size(56.dp).background(Color.Black.copy(alpha = 0.58f), CircleShape).padding(17.dp)
                 )
                 LaunchedEffect(playing) {
                     delay(850)
@@ -143,14 +143,14 @@ internal fun CustomExerciseVideoPlayer(url: String, modifier: Modifier, fullscre
             },
             modifier = Modifier
                 .align(if (fullscreen) Alignment.TopStart else Alignment.BottomEnd)
-                .padding(if (fullscreen) 10.dp else 8.dp)
+                .padding(if (fullscreen) 9.dp else 7.dp)
                 .size(48.dp)
                 .background(Color.Black.copy(alpha = 0.58f), CircleShape)
         ) {
             Icon(
                 if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                 contentDescription = if (muted) "Unmute media" else "Mute media",
-                tint = Color.White, modifier = Modifier.size(22.dp)
+                tint = Color.White, modifier = Modifier.size(20.dp)
             )
         }
     }

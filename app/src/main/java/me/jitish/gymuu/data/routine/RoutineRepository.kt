@@ -84,10 +84,19 @@ internal class RoutineRepository(context: Context, private val scope: CoroutineS
     }
 
     @Synchronized
-    fun deleteRoutine(routineId: String) {
-        if (state.value.routines.none { it.id == routineId }) return
-        setRoutines(state.value.routines.filterNot { it.id == routineId }
-            .ifEmpty { persistence.defaultRoutines() })
+    fun deleteRoutine(routineId: String, removeExclusiveCustomExercises: Boolean = false) {
+        val current = state.value
+        if (current.routines.none { it.id == routineId }) return
+        val remaining = current.routines.filterNot { it.id == routineId }
+            .ifEmpty { persistence.defaultRoutines() }
+        val nextCustoms = if (!removeExclusiveCustomExercises) current.customExercises else {
+            val removable = exclusiveCustomExercises(current.routines, current.customExercises, routineId)
+                .mapTo(HashSet(), CustomExercise::id)
+            if (removable.isEmpty()) current.customExercises
+            else current.customExercises.filterNot { it.id in removable }
+        }
+        _state.value = PersistedDomainState(remaining, nextCustoms)
+        scheduleSave()
     }
 
     fun addDay(routineId: String): WorkoutDay? {
@@ -422,4 +431,30 @@ internal class RoutineRepository(context: Context, private val scope: CoroutineS
         private const val SAVE_DEBOUNCE_MS = 400L
         private val DAY_NAME_REGEX = Regex("DAY\\s+(\\d+)", RegexOption.IGNORE_CASE)
     }
+}
+
+private fun Routine.customExerciseIds(): Set<String> = buildSet {
+    days.forEach { day ->
+        day.exercises.forEach { exercise ->
+            if (exercise.source == ExerciseSource.CUSTOM) {
+                exercise.exerciseId?.takeIf(String::isNotBlank)?.let(::add)
+            }
+        }
+    }
+}
+
+internal fun exclusiveCustomExercises(
+    routines: List<Routine>,
+    customExercises: List<CustomExercise>,
+    routineId: String
+): List<CustomExercise> {
+    val target = routines.firstOrNull { it.id == routineId } ?: return emptyList()
+    val inTarget = target.customExerciseIds()
+    if (inTarget.isEmpty() || customExercises.isEmpty()) return emptyList()
+    val inOthers = buildSet {
+        routines.forEach { routine ->
+            if (routine.id != routineId) addAll(routine.customExerciseIds())
+        }
+    }
+    return customExercises.filter { it.id in inTarget && it.id !in inOthers }
 }

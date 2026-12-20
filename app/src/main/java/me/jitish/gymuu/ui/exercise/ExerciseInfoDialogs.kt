@@ -28,7 +28,7 @@ internal fun ExerciseInfoDialog(exercise: Exercise, onDismiss: () -> Unit) {
         containerColor = GymuuCard,
         title = {
             SelectionContainer {
-                Text(exercise.name.toTitleCase(), color = Color.White, fontSize = 22.sp)
+                Text(exercise.name.toTitleCase(), color = Color.White, fontSize = 18.sp)
             }
         },
         text = {
@@ -37,19 +37,19 @@ internal fun ExerciseInfoDialog(exercise: Exercise, onDismiss: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     ExerciseInfoLine(label = "Body Parts", value = exercise.bodyParts.joinToString(", "))
                     ExerciseInfoLine(label = "Equipment", value = exercise.equipments.joinToString(", "))
                     ExerciseInfoLine(label = "Target Muscles", value = exercise.targetMuscles.joinToString(", "))
                     ExerciseInfoLine(label = "Secondary", value = exercise.secondaryMuscles.joinToString(", "))
-                    Text("INSTRUCTIONS", color = GymuuMuted, fontSize = 13.sp, letterSpacing = 1.sp)
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("INSTRUCTIONS", color = GymuuMuted, fontSize = 11.sp, letterSpacing = 0.8.sp)
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         if (exercise.instructions.isEmpty()) {
-                            Text("No instructions available.", color = GymuuMuted, fontSize = 14.sp)
+                            Text("No instructions available.", color = GymuuMuted, fontSize = 12.sp)
                         } else {
                             exercise.instructions.forEachIndexed { index, step ->
-                                Text("${index + 1}. $step", color = Color.White, fontSize = 14.sp)
+                                Text("${index + 1}. $step", color = Color.White, fontSize = 12.sp)
                             }
                         }
                     }
@@ -71,12 +71,12 @@ internal fun CustomExerciseInfoDialog(exercise: CustomExercise, onDismiss: () ->
         containerColor = GymuuCard,
         title = {
             SelectionContainer {
-                Text(exercise.name, color = Color.White, fontSize = 22.sp)
+                Text(exercise.name, color = Color.White, fontSize = 18.sp)
             }
         },
         text = {
             SelectionContainer {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     ExerciseInfoLine(label = "Sets", value = exercise.sets.toString())
                     ExerciseInfoLine(label = "Reps", value = exercise.reps)
                     ExerciseInfoLine(label = "Rest", value = exercise.rest)
@@ -98,12 +98,12 @@ internal fun RoutineExerciseInfoDialog(exercise: RoutineExercise, onDismiss: () 
         containerColor = GymuuCard,
         title = {
             SelectionContainer {
-                Text(exercise.name.toTitleCase(), color = Color.White, fontSize = 22.sp)
+                Text(exercise.name.toTitleCase(), color = Color.White, fontSize = 18.sp)
             }
         },
         text = {
             SelectionContainer {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     ExerciseInfoLine(label = "Sets", value = exercise.sets.size.toString())
                     ExerciseInfoLine(label = "Reps", value = exercise.repsSummary())
                     ExerciseInfoLine(label = "Rest", value = exercise.rest)
@@ -123,8 +123,8 @@ internal fun RoutineExerciseInfoDialog(exercise: RoutineExercise, onDismiss: () 
 private fun ExerciseInfoLine(label: String, value: String) {
     val text = value.ifBlank { "-" }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(label.uppercase(), color = GymuuMuted, fontSize = 13.sp, letterSpacing = 1.sp)
-        Text(text, color = Color.White, fontSize = 14.sp)
+        Text(label.uppercase(), color = GymuuMuted, fontSize = 11.sp, letterSpacing = 0.8.sp)
+        Text(text, color = Color.White, fontSize = 12.sp)
     }
 }
 

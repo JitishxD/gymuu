@@ -57,30 +57,30 @@ internal fun RoutineRow(routine: Routine, onOpen: () -> Unit, onEdit: () -> Unit
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(7.dp))
             .background(GymuuCard)
-            .border(1.dp, GymuuBorder, RoundedCornerShape(8.dp))
+            .border(1.dp, GymuuBorder, RoundedCornerShape(7.dp))
             .clickable(onClick = onOpen)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-        Text(routine.name, color = Color.White, fontSize = 19.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        CompactIconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.White, modifier = Modifier.size(22.dp)) }
-        CompactIconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = GymuuDanger, modifier = Modifier.size(22.dp)) }
+        Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+        Text(routine.name, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        CompactIconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.White, modifier = Modifier.size(20.dp)) }
+        CompactIconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = GymuuDanger, modifier = Modifier.size(20.dp)) }
     }
 }
 
 @Composable
 private fun DrawerAction(label: String, icon: ImageVector, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(20.dp)
+        horizontalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = GymuuMuted, modifier = Modifier.size(22.dp))
-        Text(label, color = Color(0xFFC8C8C8), fontSize = 20.sp)
+        Icon(icon, contentDescription = null, tint = GymuuMuted, modifier = Modifier.size(20.dp))
+        Text(label, color = Color(0xFFC8C8C8), fontSize = 16.sp)
     }
 }
 
@@ -94,25 +94,25 @@ internal fun AppNavigationDrawer(
     val context = LocalContext.current
     val appVersionName = remember(context) { getAppVersionName(context) }
 
-    ModalDrawerSheet(drawerContainerColor = GymuuBlack, drawerContentColor = Color.White, modifier = Modifier.fillMaxHeight().widthIn(max = 320.dp)) {
+    ModalDrawerSheet(drawerContainerColor = GymuuBlack, drawerContentColor = Color.White, modifier = Modifier.fillMaxHeight().widthIn(max = 288.dp)) {
         LazyColumn(
             modifier = Modifier.fillMaxSize().statusBarsPadding(),
-            contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            contentPadding = PaddingValues(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 Box(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 135.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         AppIconBadge()
                         Text(
                             text = stringResource(R.string.app_name),
                             color = Color.White,
-                            fontSize = 20.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.sp
+                            letterSpacing = 0.8.sp
                         )
                     }
                 }
@@ -124,12 +124,12 @@ internal fun AppNavigationDrawer(
             item { SectionHeading("MY ROUTINES") }
             items(routines, key = { it.id }) { routine ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onRoutineClick(routine) }.heightIn(min = 48.dp).padding(vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(7.dp)).clickable { onRoutineClick(routine) }.heightIn(min = 48.dp).padding(vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(13.dp)
                 ) {
-                    Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                    Text(routine.name, color = Color.White, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                    Text(routine.name, color = Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             item {
@@ -141,14 +141,14 @@ internal fun AppNavigationDrawer(
                     Text(
                         text = stringResource(R.string.drawer_credit),
                         color = GymuuMuted,
-                        fontSize = 13.sp,
+                        fontSize = 11.sp,
                         textAlign = TextAlign.Center
                     )
                     appVersionName?.let { versionName ->
                         Text(
                             text = stringResource(R.string.drawer_app_version, versionName),
                             color = GymuuMuted,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             textAlign = TextAlign.Center
                         )
                     }

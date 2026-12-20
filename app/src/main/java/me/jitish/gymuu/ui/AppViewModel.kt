@@ -41,6 +41,7 @@ import me.jitish.gymuu.data.routine.Routine
 import me.jitish.gymuu.data.routine.RoutineExercise
 import me.jitish.gymuu.data.routine.RoutineExercisePastePosition
 import me.jitish.gymuu.data.routine.WorkoutDay
+import me.jitish.gymuu.data.routine.exclusiveCustomExercises
 import me.jitish.gymuu.data.settings.AppSettingsRepository
 import me.jitish.gymuu.data.settings.VibrationIntensity
 import me.jitish.gymuu.data.settings.VibrationPattern
@@ -251,9 +252,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun updateRoutineName(routineId: String, name: String) =
         routineRepository.updateRoutineName(routineId, name)
 
-    fun deleteRoutine(routineId: String) {
+    internal fun exclusiveCustomExercises(routineId: String): List<CustomExercise> {
+        // Read repository state rather than visibleRoutines so a pending cut from another routine stays protected.
+        val current = routineRepository.state.value
+        return exclusiveCustomExercises(current.routines, current.customExercises, routineId)
+    }
+
+    fun deleteRoutine(routineId: String, removeExclusiveCustomExercises: Boolean = false) {
         cancelRestTimersMatching { it.routineId == routineId }
-        routineRepository.deleteRoutine(routineId)
+        routineRepository.deleteRoutine(routineId, removeExclusiveCustomExercises)
     }
 
     fun addDay(routineId: String): WorkoutDay? = routineRepository.addDay(routineId)

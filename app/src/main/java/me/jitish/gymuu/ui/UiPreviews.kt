@@ -125,7 +125,7 @@ private fun RoutineRowPreview() {
 @Composable
 private fun AppNavigationDrawerPreview() {
     PreviewFrame {
-        Box(modifier = Modifier.widthIn(max = 320.dp)) {
+        Box(modifier = Modifier.widthIn(max = 288.dp)) {
             AppNavigationDrawer(
                 routines = PreviewData.routines,
                 onManageRoutines = {},

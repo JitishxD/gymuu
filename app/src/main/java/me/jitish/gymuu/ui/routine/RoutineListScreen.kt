@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,11 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import me.jitish.gymuu.FilePicker
 import me.jitish.gymuu.R
+import me.jitish.gymuu.data.routine.CustomExercise
 import me.jitish.gymuu.data.routine.Routine
 import me.jitish.gymuu.ui.AppUiState
 import me.jitish.gymuu.ui.AppViewModel
@@ -48,6 +54,8 @@ import me.jitish.gymuu.ui.components.RoutineRow
 import me.jitish.gymuu.ui.components.SectionHeading
 import me.jitish.gymuu.ui.navigation.Routes
 import me.jitish.gymuu.ui.theme.GymuuBlack
+import me.jitish.gymuu.ui.theme.GymuuCard
+import me.jitish.gymuu.ui.theme.GymuuDanger
 import me.jitish.gymuu.ui.theme.GymuuMuted
 import java.time.LocalDate
 
@@ -63,10 +71,10 @@ internal fun RoutineLaunchScreen() {
             .fillMaxSize()
             .background(GymuuBlack)
             .statusBarsPadding()
-            .padding(24.dp),
+            .padding(22.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text("LOADING ROUTINE", color = GymuuMuted, fontSize = 14.sp, letterSpacing = 3.sp)
+        Text("LOADING ROUTINE", color = GymuuMuted, fontSize = 12.sp, letterSpacing = 2.5.sp)
     }
 }
 
@@ -92,8 +100,8 @@ internal fun RoutineListScreen(state: AppUiState, viewModel: AppViewModel, navCo
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 11.dp, bottom = 86.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -101,11 +109,11 @@ internal fun RoutineListScreen(state: AppUiState, viewModel: AppViewModel, navCo
                     Text(
                         text = stringResource(R.string.app_name),
                         color = Color.White,
-                        fontSize = 20.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 1.sp
+                        letterSpacing = 0.8.sp
                     )
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(Modifier.height(22.dp))
                     DividerLine()
                 }
             }
@@ -113,7 +121,7 @@ internal fun RoutineListScreen(state: AppUiState, viewModel: AppViewModel, navCo
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
                     Button(
                         onClick = { exportLauncher.launch("gymuu-backup-${LocalDate.now()}.gymuu") },
@@ -121,10 +129,10 @@ internal fun RoutineListScreen(state: AppUiState, viewModel: AppViewModel, navCo
                             containerColor = Color.White,
                             contentColor = Color.Black
                         ),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(7.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("EXPORT", fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                        Text("EXPORT", fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                     }
                     Button(
                         onClick = { importLauncher.launch(Unit) },
@@ -132,10 +140,10 @@ internal fun RoutineListScreen(state: AppUiState, viewModel: AppViewModel, navCo
                             containerColor = Color(0xFF1D1D1D),
                             contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(7.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("IMPORT", fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+                        Text("IMPORT", fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
                     }
                 }
             }
@@ -143,7 +151,7 @@ internal fun RoutineListScreen(state: AppUiState, viewModel: AppViewModel, navCo
                 Text(
                     text = "Export saves all routines, custom exercises and their media as a .gymuu backup file.",
                     color = GymuuMuted,
-                    fontSize = 16.sp
+                    fontSize = 13.sp
                 )
             }
             items(state.routines, key = { it.id }) { routine ->
@@ -177,16 +185,72 @@ internal fun RoutineListScreen(state: AppUiState, viewModel: AppViewModel, navCo
     }
 
     routineToDelete?.let { routine ->
-        ConfirmDeleteDialog(
-            title = "DELETE ROUTINE",
-            text = "Delete ${routine.name}?",
-            onDismiss = { routineToDelete = null },
-            onConfirm = {
-                viewModel.deleteRoutine(routine.id)
-                routineToDelete = null
-            }
-        )
+        val exclusiveCustoms = remember(routine.id, state.routines, state.customExercises) {
+            viewModel.exclusiveCustomExercises(routine.id)
+        }
+        if (exclusiveCustoms.isEmpty()) {
+            ConfirmDeleteDialog(
+                title = "DELETE ROUTINE",
+                text = "Delete ${routine.name}?",
+                onDismiss = { routineToDelete = null },
+                onConfirm = {
+                    viewModel.deleteRoutine(routine.id)
+                    routineToDelete = null
+                }
+            )
+        } else {
+            DeleteRoutineWithCustomsDialog(
+                routineName = routine.name,
+                exclusiveCustoms = exclusiveCustoms,
+                onDismiss = { routineToDelete = null },
+                onDeleteRoutineOnly = {
+                    viewModel.deleteRoutine(routine.id, removeExclusiveCustomExercises = false)
+                    routineToDelete = null
+                },
+                onDeleteAll = {
+                    viewModel.deleteRoutine(routine.id, removeExclusiveCustomExercises = true)
+                    routineToDelete = null
+                }
+            )
+        }
     }
+}
+
+@Composable
+private fun DeleteRoutineWithCustomsDialog(
+    routineName: String,
+    exclusiveCustoms: List<CustomExercise>,
+    onDismiss: () -> Unit,
+    onDeleteRoutineOnly: () -> Unit,
+    onDeleteAll: () -> Unit
+) {
+    val heading = if (exclusiveCustoms.size == 1) {
+        "This custom exercise is only used in this routine:"
+    } else {
+        "These ${exclusiveCustoms.size} custom exercises are only used in this routine:"
+    }
+    val names = exclusiveCustoms.joinToString("\n") { "• ${it.name}" }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = GymuuCard,
+        title = { Text("DELETE ROUTINE", color = Color.White) },
+        text = {
+            Text(
+                text = "Delete $routineName?\n\n$heading\n$names\n\nRemove them too, or keep them in your custom library?",
+                color = GymuuMuted,
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onDeleteAll) { Text("DELETE ALL", color = GymuuDanger) }
+        },
+        dismissButton = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onDismiss) { Text("CANCEL", color = GymuuMuted) }
+                TextButton(onClick = onDeleteRoutineOnly) { Text("ROUTINE ONLY", color = Color.White) }
+            }
+        }
+    )
 }
 
 // DocumentsUI appends ".zip" when the suggested .gymuu name is paired with application/zip.

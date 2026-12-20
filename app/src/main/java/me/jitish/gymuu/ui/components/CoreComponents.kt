@@ -45,7 +45,7 @@ internal fun CompactIconButton(modifier: Modifier = Modifier, enabled: Boolean =
 internal fun AppIconBadge() {
     Box(
         modifier = Modifier
-            .size(92.dp)
+            .size(83.dp)
             .clip(CircleShape)
             .border(2.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center
@@ -66,21 +66,21 @@ internal fun GymuuFab(onClick: () -> Unit) {
         shape = CircleShape,
         containerColor = Color.White,
         contentColor = Color.Black,
-        modifier = Modifier.navigationBarsPadding().size(58.dp)
+        modifier = Modifier.navigationBarsPadding().size(52.dp)
     ) {
-        Icon(Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size(30.dp))
+        Icon(Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size(27.dp))
     }
 }
 
 @Composable
 internal fun SectionHeading(text: String) {
-    Text(text, color = GymuuMuted, fontSize = 16.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Light)
+    Text(text, color = GymuuMuted, fontSize = 13.sp, letterSpacing = 2.5.sp, fontWeight = FontWeight.Light)
 }
 
 @Composable
 internal fun EmptyState(text: String) {
-    Box(modifier = Modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = GymuuMuted, fontSize = 16.sp, textAlign = TextAlign.Center)
+    Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+        Text(text, color = GymuuMuted, fontSize = 13.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -91,7 +91,7 @@ internal fun DividerLine() {
 
 @Composable
 internal fun VerticalRule() {
-    Box(Modifier.height(48.dp).width(1.dp).background(GymuuBorder))
+    Box(Modifier.height(43.dp).width(1.dp).background(GymuuBorder))
 }
 
 internal fun String.toTitleCase(): String {

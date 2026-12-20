@@ -12,6 +12,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Platform" />
+  <img src="https://img.shields.io/badge/Version-1.3.0-blue" alt="Version" />
   <img src="https://img.shields.io/badge/Min_SDK-26_(Oreo)-blue" alt="Min SDK" />
   <img src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?logo=jetpackcompose&logoColor=white" alt="Compose" />
@@ -22,11 +23,12 @@
 
 ## Features
 
-### Exercise GIF Previews
+### Exercise Media Previews
 - **Built-in exercise demos** - bundled exercise records include remote GIF URLs for visual previews.
-- **Coil GIF loading** - GIFs are rendered with Coil using ImageDecoder on API 28+ and GifDecoder fallback on older supported devices.
-- **Smart image caching** - a shared Coil image loader uses memory caching plus a 256 MB disk cache to reduce repeat network loading.
-- **Graceful fallback** - missing or failed GIFs show a simple exercise placeholder.
+- **Coil 3 loading** - renders GIFs with `AnimatedImageDecoder` on API 28+ (`GifDecoder` fallback on older versions) and generates video frame thumbnails.
+- **Video playback** - custom video attachments and links play with Media3 ExoPlayer and support fullscreen viewing.
+- **Smart image caching** - a shared Coil image loader uses memory caching (up to 25% of app memory) plus a 256 MB disk cache to reduce repeat network loading.
+- **Graceful fallback** - missing or failed media shows a simple exercise placeholder.
 
 <table align="center">
   <tr>
@@ -39,7 +41,7 @@
 - **Create and manage routines** - add, rename, delete, export, and import routines from the routine list.
 - **Multi-day workouts** - each routine can contain multiple workout days with swipe paging and previous/next controls.
 - **Day controls** - add, rename, or remove workout days while staying inside the active routine.
-- **Navigation drawer** - switch routines or jump back to routine management from the workout screen.
+- **Navigation drawer** - switch routines, jump to routine management, open **Settings**, and view the installed app version.
 
 <p align="center">
   <img src="./docs/images/img3.png" width="220" alt="RoutineImage" />
@@ -48,7 +50,7 @@
 ### Workout Tracking
 - **Sets, reps, and weight** - track each set with editable reps and weight fields.
 - **Set completion** - check off completed sets as you train.
-- **Rest timer** - completing a set can start a rest countdown. Gymuu restores pending timers after reboot. Android may delay alerts when exact alarms or notifications are restricted.
+- **Rest timer** - completing a set can start a rest countdown. Gymuu restores pending timers after reboot and lets you customize vibration intensity, pattern, repeat count, and vibrate-until-confirmed alerts in **Settings** (which also surfaces notification and exact-alarm permission shortcuts when disabled). Android may delay alerts when exact alarms or notifications are restricted.
 - **Notes** - store per-exercise notes for cues, setup details, or reminders.
 - **Exercise ordering** - move exercises up or down, delete individual exercises, or swap them for another exercise.
 - **Bulk actions** - select multiple exercises to copy, cut, paste, or delete across workout days.
@@ -59,9 +61,9 @@
 - **Search** - find exercises by name, body part, equipment, target muscle, or secondary muscle.
 - **Category filters** - browse All, Custom, Chest, Back, Legs/Glutes, Biceps, Triceps, Shoulders, and Core.
 - **Exercise details** - view body parts, equipment, target muscles, secondary muscles, and instructions for built-in exercises.
-- **Custom exercises** - create, edit, and delete your own exercises with name, set count, reps, and rest defaults.
+- **Custom exercises** - create, edit, and delete your own exercises with name, set count, reps, rest defaults, and optional media.
 - **Add or swap** - tap the floating white + in the workout to add exercises. A row's swap action opens the same picker.
-- **Local media** - choose an image, GIF or video using Photos or a compatible file manager. Gymuu keeps a private copy when you confirm.
+- **Local or linked media** - attach a remote `http(s)` link or choose an image, GIF or video using Photos or a compatible file manager. Gymuu keeps a private copy of picked files when you confirm.
 
 <table align="center">
   <tr>
@@ -107,9 +109,9 @@ Category filters are applied to the bundled exercise JSON like this:
 |---|---|
 | **Single-activity, Compose-only UI** | Navigation Compose handles the app flow without fragments. |
 | **SharedPreferences storage** | Keeps the app lightweight with no database dependency; `PersistedAppState` provides a versioned JSON format. |
-| **Bundled exercise JSON** | The exercise library is available without a live API and is cached in memory after startup parsing. |
-| **Coil for GIF previews** | Provides animated GIF rendering and a shared 256 MB disk cache for remote exercise demos. |
-| **Adaptive layout** | Workout controls wrap on narrow screens and respect the device's display and font sizes. |
+| **Bundled exercise JSON** | The exercise library is available without a live API and is parsed in the background and cached in memory after the workout screen opens. |
+| **Coil 3 & Media3** | Coil 3 handles GIF rendering, video thumbnails, and a shared 256 MB disk cache; Media3 ExoPlayer plays custom exercise videos. |
+| **Compact adaptive layout** | Uses native Android density and font scaling with compact `dp`/`sp` dimensions and `Typography` defaults, keeping `48.dp` touch targets and stacking set rows on narrow screens. |
 | **Portable backups** | A `.gymuu` archive carries the routine state and the picked media, so an import keeps working on another device. |
 
 ---
@@ -160,6 +162,7 @@ Configure signing in Android Studio or in `app/build.gradle.kts` before producin
 | **Routine List** | Manage routines, create new routines, and export/import `.gymuu` backups. |
 | **Workout Day** | Main workout view with day paging, routine drawer navigation, exercise cards, set tracking, rest timer, notes, and bulk actions. |
 | **Select Exercise** | Browse, search, filter, add, swap, and manage custom exercises. |
+| **Settings** | Configure rest timer vibration intensity, pattern, repeats, vibrate-until-confirmed alerts, and notification/exact-alarm permissions. |
 
 ---
 

@@ -56,8 +56,8 @@ internal fun SettingsScreen(
     Scaffold(containerColor = GymuuBlack) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 11.dp, bottom = 29.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 TopTitleBar(
@@ -105,11 +105,11 @@ private fun VibrationIntensityPanel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(7.dp))
             .background(GymuuCard)
-            .border(1.dp, GymuuBorder, RoundedCornerShape(8.dp))
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .border(1.dp, GymuuBorder, RoundedCornerShape(7.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -117,19 +117,19 @@ private fun VibrationIntensityPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-                Text("Vibration intensity", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Text("Rest complete", color = GymuuMuted, fontSize = 14.sp, letterSpacing = 1.sp)
+                Text("Vibration intensity", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                Text("Rest complete", color = GymuuMuted, fontSize = 12.sp, letterSpacing = 0.8.sp)
             }
             Text(
                 text = "${intensity.label.uppercase()} / ${pattern.label.uppercase()} / ${repeatCount}X",
                 color = Color.Black,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.sp,
+                letterSpacing = 0.8.sp,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(5.dp))
                     .background(Color.White)
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                    .padding(horizontal = 11.dp, vertical = 6.dp)
             )
         }
 
@@ -156,7 +156,7 @@ private fun VibrationIntensityPanel(
                 Text(
                     text = "${option.percent}%",
                     color = if (option == intensity) Color.White else GymuuMuted,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
@@ -174,21 +174,21 @@ private fun VibrationIntensityPanel(
                 disabledContainerColor = GymuuBorder,
                 disabledContentColor = GymuuMuted
             ),
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(7.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Icon(Icons.Default.Vibration, contentDescription = null)
             Text(
                 "TEST ${pattern.label.uppercase()} ${repeatCount}X",
                 fontWeight = FontWeight.SemiBold,
-                letterSpacing = 1.sp,
-                modifier = Modifier.padding(start = 8.dp)
+                letterSpacing = 0.8.sp,
+                modifier = Modifier.padding(start = 7.dp)
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("REPEATS", color = GymuuMuted, fontSize = 12.sp, letterSpacing = 2.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("REPEATS", color = GymuuMuted, fontSize = 11.sp, letterSpacing = 1.5.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
                 VibrationRepeatOptions.OPTIONS.forEach { option ->
                     Button(
                         onClick = {
@@ -202,10 +202,10 @@ private fun VibrationIntensityPanel(
                             disabledContainerColor = GymuuBorder,
                             disabledContentColor = GymuuMuted
                         ),
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(7.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("${option}X", fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Text("${option}X", fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                     }
                 }
             }
@@ -217,8 +217,8 @@ private fun VibrationIntensityPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-                Text("Until confirmed", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("Background alert", color = GymuuMuted, fontSize = 13.sp, letterSpacing = 1.sp)
+                Text("Until confirmed", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("Background alert", color = GymuuMuted, fontSize = 11.sp, letterSpacing = 0.8.sp)
             }
             Switch(
                 checked = vibrateUntilConfirmed,
@@ -237,10 +237,10 @@ private fun VibrationIntensityPanel(
             )
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("PATTERN", color = GymuuMuted, fontSize = 12.sp, letterSpacing = 2.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("PATTERN", color = GymuuMuted, fontSize = 11.sp, letterSpacing = 1.5.sp)
             VibrationPattern.entries.chunked(2).forEach { rowOptions ->
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), modifier = Modifier.fillMaxWidth()) {
                     rowOptions.forEach { option ->
                         Button(
                             onClick = {
@@ -254,10 +254,10 @@ private fun VibrationIntensityPanel(
                                 disabledContainerColor = GymuuBorder,
                                 disabledContentColor = GymuuMuted
                             ),
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(7.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(option.label.uppercase(), fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                            Text(option.label.uppercase(), fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                         }
                     }
                 }

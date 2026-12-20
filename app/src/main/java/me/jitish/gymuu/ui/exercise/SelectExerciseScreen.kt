@@ -19,12 +19,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import kotlinx.coroutines.flow.drop
 import me.jitish.gymuu.data.exercise.Exercise
 import me.jitish.gymuu.data.routine.CustomExercise
 import me.jitish.gymuu.data.routine.ExerciseSource
@@ -74,8 +77,8 @@ internal fun SelectExerciseScreen(
                 Modifier
                     .fillMaxSize()
                     .padding(padding)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 TopTitleBar(title = "SELECT EXERCISE", onBack = goBack)
                 EmptyState(if (targetDay == null) "Workout day not found" else "Exercise not found")
@@ -95,8 +98,11 @@ internal fun SelectExerciseScreen(
         }
     }
 
-    LaunchedEffect(viewModel.searchQuery.text, selectedCategory) {
-        if (listState.canScrollBackward) listState.scrollToItem(0)
+    val currentCategory by rememberUpdatedState(selectedCategory)
+    LaunchedEffect(listState) {
+        snapshotFlow { viewModel.searchQuery.text.toString() to currentCategory }
+            .drop(1)
+            .collect { if (listState.canScrollBackward) listState.scrollToItem(0) }
     }
 
     Scaffold(
@@ -113,27 +119,27 @@ internal fun SelectExerciseScreen(
                 .consumeWindowInsets(padding)
                 .imePadding(),
             contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = 18.dp,
-                bottom = 112.dp
+                start = 14.dp,
+                end = 14.dp,
+                top = 16.dp,
+                bottom = 101.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item(key = "title") {
+            item(key = "title", contentType = "title") {
                 TopTitleBar(
                     title = if (swapExerciseId != null) "SWAP EXERCISE" else "SELECT EXERCISE",
                     onBack = goBack
                 )
             }
-            item(key = "search") {
+            item(key = "search", contentType = "search") {
                 SearchBox(viewModel.searchQuery)
             }
-            item(key = "chips") {
+            item(key = "chips", contentType = "chips") {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
                     ExerciseCategory.filters.forEach { c ->
                         CategoryChip(
@@ -145,8 +151,8 @@ internal fun SelectExerciseScreen(
             }
 
             if (picker.customs.isNotEmpty()) {
-                item(key = "h_custom") { SectionHeading("CUSTOM") }
-                items(picker.customs, key = { "c_${it.id}" }) { custom ->
+                item(key = "h_custom", contentType = "heading") { SectionHeading("CUSTOM") }
+                items(picker.customs, key = { "c_${it.id}" }, contentType = { "custom" }) { custom ->
                     val selectedId = selection[ExerciseSource.CUSTOM to custom.id]
                     CustomExerciseCard(
                         exercise = custom,
@@ -172,8 +178,8 @@ internal fun SelectExerciseScreen(
             }
 
             picker.sections.forEach { (category, exercises) ->
-                item(key = "h_${category.name}") { SectionHeading(category.label) }
-                items(exercises, key = { "b_${it.exerciseId}" }) { exercise ->
+                item(key = "h_${category.name}", contentType = "heading") { SectionHeading(category.label) }
+                items(exercises, key = { "b_${it.exerciseId}" }, contentType = { "built_in" }) { exercise ->
                     val selectedId = selection[ExerciseSource.BUILT_IN to exercise.exerciseId]
                     ExerciseListCard(
                         exercise = exercise,
@@ -197,7 +203,7 @@ internal fun SelectExerciseScreen(
             }
 
             if (!picker.loading && picker.customs.isEmpty() && picker.sections.isEmpty()) {
-                item(key = "empty") { EmptyState("No exercises match your search") }
+                item(key = "empty", contentType = "empty") { EmptyState("No exercises match your search") }
             }
         }
     }

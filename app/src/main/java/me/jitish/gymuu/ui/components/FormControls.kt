@@ -70,8 +70,8 @@ internal fun GymuuInput(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, color = GymuuMuted, fontSize = 14.sp, letterSpacing = 1.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(label, color = GymuuMuted, fontSize = 12.sp, letterSpacing = 0.8.sp)
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
@@ -87,14 +87,14 @@ internal fun GymuuInput(
                 unfocusedBorderColor = GymuuBorder,
                 cursorColor = Color.White
             ),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(9.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .clearFocusOnKeyboardDismiss()
                 .semantics { contentDescription = label }
                 .focusRequester(focusRequester)
         )
-        helper?.let { Text(it, color = GymuuMuted, fontSize = 13.sp) }
+        helper?.let { Text(it, color = GymuuMuted, fontSize = 11.sp) }
     }
 }
 
@@ -161,7 +161,7 @@ internal fun InlineEditText(
 
     val centered = label != null
     val style = TextStyle(
-        color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold,
+        color = Color.White, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold,
         textAlign = if (centered) TextAlign.Center else TextAlign.Start
     )
     BasicTextField(
@@ -177,7 +177,7 @@ internal fun InlineEditText(
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
         decorator = { inner ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                if (label != null) Text(label, color = GymuuMuted, fontSize = 11.sp, lineHeight = 20.sp, letterSpacing = 0.5.sp)
+                if (label != null) Text(label, color = GymuuMuted, fontSize = 10.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp)
                 Box(Modifier.fillMaxWidth(), contentAlignment = if (centered) Alignment.Center else Alignment.CenterStart) {
                     if (state.text.isBlank() && placeholder.isNotEmpty()) {
                         Text(placeholder, style = style, color = if (centered) Color.White else GymuuMuted)

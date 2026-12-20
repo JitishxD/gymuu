@@ -67,13 +67,13 @@ internal fun WorkoutHeader(
         itemVerticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        CompactIconButton(onClick = onMenu) { Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White, modifier = Modifier.size(24.dp)) }
+        CompactIconButton(onClick = onMenu) { Icon(Icons.Default.Menu, contentDescription = "Menu", tint = Color.White, modifier = Modifier.size(22.dp)) }
         Row(
             modifier = Modifier
                 .weight(1f)
-                .widthIn(min = 116.dp)
+                .widthIn(min = 104.dp)
                 .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(5.dp))
                 .clickable(onClick = onRename)
                 .padding(vertical = 4.dp),
             horizontalArrangement = Arrangement.Center,
@@ -85,34 +85,34 @@ internal fun WorkoutHeader(
                     color = GymuuMuted,
                     fontSize = 10.sp,
                     lineHeight = 14.sp,
-                    letterSpacing = 0.5.sp,
+                    letterSpacing = 0.4.sp,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(title, color = Color.White, fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = 2.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = 1.5.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Spacer(Modifier.width(5.dp))
-            Icon(Icons.Default.Edit, contentDescription = "Rename day", tint = GymuuMuted, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.Default.Edit, contentDescription = "Rename day", tint = GymuuMuted, modifier = Modifier.size(14.dp))
         }
         Row {
-            CompactIconButton(onClick = onAddDay) { Icon(Icons.Default.AddCircleOutline, contentDescription = "Add day", tint = Color.White, modifier = Modifier.size(21.dp)) }
-            CompactIconButton(onClick = onRemoveDay) { Icon(Icons.Default.RemoveCircleOutline, contentDescription = "Remove day", tint = GymuuDanger, modifier = Modifier.size(21.dp)) }
-            CompactIconButton(onClick = onPrevious) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous day", tint = Color.White, modifier = Modifier.size(24.dp)) }
-            CompactIconButton(onClick = onNext) { Icon(Icons.Default.ChevronRight, contentDescription = "Next day", tint = Color.White, modifier = Modifier.size(24.dp)) }
+            CompactIconButton(onClick = onAddDay) { Icon(Icons.Default.AddCircleOutline, contentDescription = "Add day", tint = Color.White, modifier = Modifier.size(19.dp)) }
+            CompactIconButton(onClick = onRemoveDay) { Icon(Icons.Default.RemoveCircleOutline, contentDescription = "Remove day", tint = GymuuDanger, modifier = Modifier.size(19.dp)) }
+            CompactIconButton(onClick = onPrevious) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous day", tint = Color.White, modifier = Modifier.size(22.dp)) }
+            CompactIconButton(onClick = onNext) { Icon(Icons.Default.ChevronRight, contentDescription = "Next day", tint = Color.White, modifier = Modifier.size(22.dp)) }
         }
     }
 }
 
 @Composable
 internal fun TopTitleBar(title: String, onBack: () -> Unit) {
-    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
+    Box(modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp), contentAlignment = Alignment.Center) {
         CompactIconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(32.dp))
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = Color.White, modifier = Modifier.size(29.dp))
         }
         Text(
             title, modifier = Modifier.padding(horizontal = 48.dp), textAlign = TextAlign.Center,
-            color = Color.White, fontSize = 24.sp, letterSpacing = 2.sp
+            color = Color.White, fontSize = 19.sp, letterSpacing = 1.5.sp
         )
     }
 }
@@ -122,19 +122,19 @@ internal fun SearchBox(query: TextFieldState) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 70.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .heightIn(min = 63.dp)
+            .clip(RoundedCornerShape(7.dp))
             .background(GymuuCard)
-            .border(1.dp, GymuuBorder, RoundedCornerShape(8.dp))
-            .padding(horizontal = 18.dp),
+            .border(1.dp, GymuuBorder, RoundedCornerShape(7.dp))
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        horizontalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        Icon(Icons.Default.Search, contentDescription = null, tint = GymuuMuted, modifier = Modifier.size(32.dp))
+        Icon(Icons.Default.Search, contentDescription = null, tint = GymuuMuted, modifier = Modifier.size(29.dp))
         BasicTextField(
             state = query,
             lineLimits = TextFieldLineLimits.SingleLine,
-            textStyle = TextStyle(color = Color.White, fontSize = 21.sp),
+            textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = 48.dp)
@@ -142,7 +142,7 @@ internal fun SearchBox(query: TextFieldState) {
                 .clearFocusOnKeyboardDismiss(),
             decorator = { inner ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.text.isEmpty()) Text("Search exercise...", color = GymuuMuted, fontSize = 21.sp)
+                    if (query.text.isEmpty()) Text("Search exercise...", color = GymuuMuted, fontSize = 17.sp)
                     inner()
                 }
             }
@@ -160,11 +160,11 @@ internal fun CategoryChip(label: String, selected: Boolean, onClick: () -> Unit)
         color = if (selected) Color.White else GymuuCard,
         border = BorderStroke(1.dp, if (selected) Color.White else GymuuBorder)
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 22.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 20.dp)) {
             Text(
                 text = label,
                 color = if (selected) Color.Black else Color.White,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Clip,
                 softWrap = false

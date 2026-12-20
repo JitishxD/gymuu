@@ -99,7 +99,7 @@ internal fun RoutineExerciseCard(
 
     val selectionActive = selectionMode && selected
     Card(
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(7.dp),
         colors = CardDefaults.cardColors(containerColor = GymuuCard),
         border = BorderStroke(
             if (isRestTimerRunning || selectionActive) 2.dp else 1.dp,
@@ -122,11 +122,11 @@ internal fun RoutineExerciseCard(
                 onLongClick = onLongClick
             )
     ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+        Column(Modifier.padding(horizontal = 9.dp, vertical = 8.dp)) {
             Row(
-                modifier = Modifier.padding(start = 5.dp),
+                modifier = Modifier.padding(start = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 if (selectionMode) {
                     Checkbox(
@@ -138,24 +138,24 @@ internal fun RoutineExerciseCard(
                 }
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .size(32.dp)
+                        .clip(RoundedCornerShape(5.dp))
                         .background(Color.White),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(index.toString(), color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(index.toString(), color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(
                     text = exercise.name.uppercase(),
                     color = Color.White,
-                    fontSize = 17.sp,
-                    lineHeight = 23.sp,
-                    letterSpacing = 1.5.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                    letterSpacing = 1.sp,
                     modifier = Modifier.weight(1f)
                 )
                 if (showActions) {
                     CompactIconButton(onClick = onInfoClick) {
-                        Icon(Icons.Default.Info, contentDescription = "Exercise info", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Info, contentDescription = "Exercise info", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
             }
@@ -163,16 +163,16 @@ internal fun RoutineExerciseCard(
             if (showActions) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     CompactIconButton(enabled = canMoveUp, onClick = onMoveUp) {
-                        Icon(Icons.Default.ArrowUpward, contentDescription = "Move exercise up", tint = if (canMoveUp) Color.White else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.ArrowUpward, contentDescription = "Move exercise up", tint = if (canMoveUp) Color.White else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(18.dp))
                     }
                     CompactIconButton(enabled = canMoveDown, onClick = onMoveDown) {
-                        Icon(Icons.Default.ArrowDownward, contentDescription = "Move exercise down", tint = if (canMoveDown) Color.White else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.ArrowDownward, contentDescription = "Move exercise down", tint = if (canMoveDown) Color.White else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(18.dp))
                     }
                     CompactIconButton(onClick = onSwap) {
-                        Icon(Icons.Default.SwapHoriz, contentDescription = "Swap exercise", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.SwapHoriz, contentDescription = "Swap exercise", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                     CompactIconButton(onClick = { viewModel.removeExercise(routineId, dayId, exercise.id) }) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete exercise", tint = GymuuDanger, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete exercise", tint = GymuuDanger, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -184,10 +184,10 @@ internal fun RoutineExerciseCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 5.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .padding(horizontal = 4.dp)
+                        .clip(RoundedCornerShape(7.dp))
                         .background(if (customMedia) GymuuBlack else Color.White)
-                        .padding(if (customMedia) 10.dp else 6.dp),
+                        .padding(if (customMedia) 9.dp else 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     ExerciseMediaPreview(
@@ -205,9 +205,9 @@ internal fun RoutineExerciseCard(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(4.dp)
-                                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(5.dp))
                         ) {
-                            Icon(Icons.Default.OpenInFull, contentDescription = "Open media fullscreen", tint = Color.White, modifier = Modifier.size(20.dp))
+                            Icon(Icons.Default.OpenInFull, contentDescription = "Open media fullscreen", tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -215,30 +215,30 @@ internal fun RoutineExerciseCard(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 5.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .padding(horizontal = 4.dp)
+                    .clip(RoundedCornerShape(7.dp))
                     .background(if (isRestTimerRunning) restActiveColor.copy(alpha = 0.14f) else Color.Transparent)
                     .padding(
-                        horizontal = if (isRestTimerRunning) 12.dp else 0.dp,
-                        vertical = if (isRestTimerRunning) 10.dp else 0.dp
+                        horizontal = if (isRestTimerRunning) 11.dp else 0.dp,
+                        vertical = if (isRestTimerRunning) 9.dp else 0.dp
                     )
             ) {
                 Icon(
                     Icons.Default.Timer,
                     contentDescription = null,
                     tint = if (isRestTimerRunning) restActiveColor else GymuuMuted,
-                    modifier = Modifier.size(if (isRestTimerRunning) 22.dp else 16.dp)
+                    modifier = Modifier.size(if (isRestTimerRunning) 20.dp else 14.dp)
                 )
-                Text("REST:", color = if (isRestTimerRunning) restActiveColor else GymuuMuted, fontSize = if (isRestTimerRunning) 15.sp else 13.sp)
+                Text("REST:", color = if (isRestTimerRunning) restActiveColor else GymuuMuted, fontSize = if (isRestTimerRunning) 12.sp else 11.sp)
                 if (isRestTimerRunning) {
                     Text(
                         text = displayedRest,
                         color = restActiveColor,
-                        fontSize = 24.sp,
-                        lineHeight = 28.sp,
+                        fontSize = 19.sp,
+                        lineHeight = 23.sp,
                         fontWeight = FontWeight.Bold
                     )
                 } else {
@@ -246,7 +246,7 @@ internal fun RoutineExerciseCard(
                         value = displayedRest,
                         onValueChange = { viewModel.updateRest(routineId, dayId, exercise.id, it) },
                         inputTransformation = RestTimeInput,
-                        modifier = Modifier.width(92.dp).semantics { contentDescription = "Rest time" },
+                        modifier = Modifier.width(83.dp).semantics { contentDescription = "Rest time" },
                         placeholder = "00:00",
                         keyboardType = KeyboardType.Ascii
                     )
@@ -270,17 +270,17 @@ internal fun RoutineExerciseCard(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 CompactIconButton(onClick = { viewModel.addSet(routineId, dayId, exercise.id) }) {
-                    Icon(Icons.Default.AddCircleOutline, contentDescription = "Add set", tint = GymuuMuted, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.AddCircleOutline, contentDescription = "Add set", tint = GymuuMuted, modifier = Modifier.size(18.dp))
                 }
             }
 
             Row(
-                modifier = Modifier.padding(horizontal = 5.dp),
+                modifier = Modifier.padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                Icon(Icons.Default.NoteAlt, contentDescription = null, tint = GymuuMuted, modifier = Modifier.size(18.dp))
-                Text("NOTES", color = GymuuMuted, fontSize = 13.sp)
+                Icon(Icons.Default.NoteAlt, contentDescription = null, tint = GymuuMuted, modifier = Modifier.size(16.dp))
+                Text("NOTES", color = GymuuMuted, fontSize = 11.sp)
                 InlineEditText(
                     value = exercise.notes,
                     onValueChange = { viewModel.updateNotes(routineId, dayId, exercise.id, it) },

@@ -56,14 +56,14 @@ internal fun SetRow(
             Text("SET ${set.setNo}", color = Color.White, modifier = Modifier.weight(1f))
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                Text("SET NO.", color = GymuuMuted, fontSize = 11.sp, lineHeight = 20.sp, letterSpacing = 0.5.sp)
-                Text(set.setNo.toString(), color = Color.White, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
+                Text("SET NO.", color = GymuuMuted, fontSize = 10.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp)
+                Text(set.setNo.toString(), color = Color.White, fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.Bold)
             }
             VerticalRule()
             SetValues(set, onReps, onWeight)
         }
         CompactIconButton(onClick = onRemove) {
-            Icon(Icons.Default.RemoveCircleOutline, contentDescription = "Remove set ${set.setNo}", tint = GymuuDanger, modifier = Modifier.size(20.dp))
+            Icon(Icons.Default.RemoveCircleOutline, contentDescription = "Remove set ${set.setNo}", tint = GymuuDanger, modifier = Modifier.size(18.dp))
         }
     }
     if (stacked) {

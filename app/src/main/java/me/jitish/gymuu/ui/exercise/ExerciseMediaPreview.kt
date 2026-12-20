@@ -23,8 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -44,64 +44,71 @@ import me.jitish.gymuu.ui.media.isVideoMedia
 import me.jitish.gymuu.ui.theme.GymuuMuted
 import okio.Path.Companion.toOkioPath
 
+private val WhitePainter = ColorPainter(Color.White)
+
 @Composable
 internal fun ExerciseMediaPreview(
     url: String?,
     modifier: Modifier = Modifier,
     mimeType: String? = null,
     showVideoControls: Boolean = true,
-    mediaActive: Boolean = true
+    mediaActive: Boolean = true,
+    showLoadingIndicator: Boolean = true
 ) {
     when {
         !mediaActive -> Box(modifier)
-        url.isNullOrBlank() || !isVideoMedia(url, mimeType) -> GifPreview(url, modifier)
+        url.isNullOrBlank() || !isVideoMedia(url, mimeType) -> GifPreview(url, modifier, showLoadingIndicator)
         showVideoControls -> CustomExerciseVideoPlayer(url, modifier)
-        else -> CoilImage(url, modifier, videoFrame = true)
+        else -> CoilImage(url, modifier, videoFrame = true, showLoadingIndicator = showLoadingIndicator)
     }
 }
 
 @Composable
-internal fun GifPreview(url: String?, modifier: Modifier = Modifier) {
-    if (url.isNullOrBlank()) Box(modifier) { MediaPlaceholder() } else CoilImage(url, modifier)
+internal fun GifPreview(url: String?, modifier: Modifier = Modifier, showLoadingIndicator: Boolean = true) {
+    if (url.isNullOrBlank()) Box(modifier) { MediaPlaceholder() }
+    else CoilImage(url, modifier, showLoadingIndicator = showLoadingIndicator)
 }
 
 @Composable
-private fun CoilImage(url: String, modifier: Modifier, videoFrame: Boolean = false) {
-    var visible by remember { mutableStateOf(false) }
-    Box(
-        modifier.onVisibilityChanged(minFractionVisible = 0f) { visible = it },
-        contentAlignment = Alignment.Center
-    ) {
-        if (!visible) return@Box
-        val context = LocalContext.current.applicationContext
-        val loader = remember { SharedImageLoader.get(context) }
-        var loading by remember(url, videoFrame) { mutableStateOf(true) }
-        var failed by remember(url, videoFrame) { mutableStateOf(false) }
-        val request = remember(url, videoFrame) {
-            ImageRequest.Builder(context)
-                .data(url)
-                .crossfade(false)
-                .allowHardware(!videoFrame && !url.endsWith(".gif", ignoreCase = true))
-                .apply { if (videoFrame) videoFrameMillis(0) }
-                .build()
+private fun CoilImage(
+    url: String,
+    modifier: Modifier,
+    videoFrame: Boolean = false,
+    showLoadingIndicator: Boolean = true
+) {
+    val context = LocalContext.current.applicationContext
+    val loader = remember { SharedImageLoader.get(context) }
+    var loading by remember(url, videoFrame) { mutableStateOf(false) }
+    var failed by remember(url, videoFrame) { mutableStateOf(false) }
+    val request = remember(url, videoFrame) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .crossfade(false)
+            .allowHardware(!videoFrame && !url.endsWith(".gif", ignoreCase = true))
+            .apply { if (videoFrame) videoFrameMillis(0) }
+            .build()
+    }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        if (failed) {
+            MediaPlaceholder()
+            return@Box
         }
         AsyncImage(
             model = request,
             imageLoader = loader,
             contentDescription = null,
+            placeholder = WhitePainter,
             contentScale = ContentScale.Fit,
             modifier = Modifier.matchParentSize(),
-            onLoading = { loading = true; failed = false },
-            onSuccess = { loading = false; failed = false },
+            onLoading = if (showLoadingIndicator) ({ loading = true }) else null,
+            onSuccess = if (showLoadingIndicator) ({ loading = false }) else null,
             onError = { loading = false; failed = true }
         )
         when {
-            loading -> {
-                Box(Modifier.matchParentSize().background(Color.White))
-                CircularProgressIndicator(color = GymuuMuted, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
-            }
-            failed -> MediaPlaceholder()
-            videoFrame -> Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(28.dp))
+            showLoadingIndicator && loading ->
+                CircularProgressIndicator(color = GymuuMuted, strokeWidth = 2.dp, modifier = Modifier.size(25.dp))
+            videoFrame ->
+                Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(25.dp))
         }
     }
 }
@@ -125,7 +132,7 @@ internal fun ExerciseMediaFullscreenDialog(url: String, mimeType: String?, onDis
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
-                    .padding(10.dp)
+                    .padding(9.dp)
                     .background(Color.Black.copy(alpha = 0.55f))
             ) {
                 Icon(
@@ -171,7 +178,7 @@ private fun MediaPlaceholder() {
             Icons.Default.FitnessCenter,
             contentDescription = null,
             tint = Color(0xFF333333),
-            modifier = Modifier.size(32.dp)
+            modifier = Modifier.size(29.dp)
         )
     }
 }

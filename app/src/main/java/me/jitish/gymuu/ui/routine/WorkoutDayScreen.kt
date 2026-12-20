@@ -235,28 +235,42 @@ internal fun WorkoutDayScreen(
         viewModel.rememberLastWorkout(activeRoutine.id, day.id)
     }
 
+    fun navigateFromDrawer(navigate: () -> Unit) {
+        scope.launch {
+            drawerState.close()
+            navigate()
+        }
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
             AppNavigationDrawer(
                 routines = state.routines,
                 onManageRoutines = {
-                    navController.navigate(Routes.ROUTINES) {
-                        launchSingleTop = true
+                    navigateFromDrawer {
+                        navController.navigate(Routes.ROUTINES) {
+                            launchSingleTop = true
+                        }
                     }
-                    scope.launch { drawerState.close() }
                 },
                 onSettingsClick = {
-                    navController.navigate(Routes.SETTINGS) {
-                        launchSingleTop = true
+                    navigateFromDrawer {
+                        navController.navigate(Routes.SETTINGS) {
+                            launchSingleTop = true
+                        }
                     }
-                    scope.launch { drawerState.close() }
                 },
                 onRoutineClick = { selected ->
-                    selected.days.firstOrNull()?.let {
-                        navController.navigate(Routes.workout(selected.id, it.id))
+                    navigateFromDrawer {
+                        selected.days.firstOrNull()?.let { firstDay ->
+                            if (selected.id != routineId || activeDay?.id != firstDay.id) {
+                                navController.navigate(Routes.workout(selected.id, firstDay.id)) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
                     }
-                    scope.launch { drawerState.close() }
                 }
             )
         }
@@ -302,7 +316,7 @@ internal fun WorkoutDayScreen(
                                 pagerState.animateScrollToPage(next)
                             }
                         },
-                        modifier = Modifier.padding(start = 7.dp, end = 7.dp, top = 4.dp)
+                        modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp)
                     )
 
                     if (bulkToolbarVisible) {
@@ -320,21 +334,21 @@ internal fun WorkoutDayScreen(
                             onPaste = { pasteCopiedExercises() },
                             onDelete = { confirmBulkDelete = true },
                             onClear = ::cancelBulkActions,
-                            modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp)
+                            modifier = Modifier.padding(start = 13.dp, end = 13.dp, top = 13.dp)
                         )
                     }
 
                     val direction = LocalLayoutDirection.current
                     val width = LocalWindowInfo.current.containerDpSize.width -
                         padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)
-                    // Allow for list and card padding, two 48dp buttons, dividers and scaled labels.
-                    val stackedSets = width < 174.dp + with(LocalDensity.current) { 13.sp.toDp() * 12 }
+                    // Allow for list/card padding (24+18), two 48dp controls, gaps/dividers (20), slack (12), and scaled labels.
+                    val stackedSets = width < 170.dp + with(LocalDensity.current) { 12.sp.toDp() * 12 }
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        beyondViewportPageCount = 1,
+                        beyondViewportPageCount = 0,
                         key = { days[it].id }
                     ) { page ->
                         val day = days[page]
@@ -342,13 +356,17 @@ internal fun WorkoutDayScreen(
                         val pageActive = page == pagerState.currentPage
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 16.dp, bottom = 108.dp),
-                            verticalArrangement = Arrangement.spacedBy(20.dp)
+                            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 97.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp)
                         ) {
                             if (exercises.isEmpty()) {
-                                item { EmptyState("Add exercises to build this workout") }
+                                item(contentType = "empty") { EmptyState("Add exercises to build this workout") }
                             } else {
-                                itemsIndexed(exercises, key = { _, item -> item.id }) { index, exercise ->
+                                itemsIndexed(
+                                    exercises,
+                                    key = { _, item -> item.id },
+                                    contentType = { _, _ -> "exercise" }
+                                ) { index, exercise ->
                                     val restTimer by remember(timers, exercise.id) {
                                         derivedStateOf { timers.value[exercise.id] }
                                     }

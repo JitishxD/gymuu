@@ -1,6 +1,9 @@
 package me.jitish.gymuu.ui.navigation
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
@@ -95,7 +98,15 @@ fun GymuuApp(viewModel: AppViewModel) {
             }
         }
         LaunchedEffect(viewModel) { viewModel.loadLibrary() }
-        NavHost(navController = navController, startDestination = start) {
+        val transitionSpec = tween<Float>(150)
+        NavHost(
+            navController = navController,
+            startDestination = start,
+            enterTransition = { fadeIn(transitionSpec) },
+            exitTransition = { fadeOut(transitionSpec) },
+            popEnterTransition = { fadeIn(transitionSpec) },
+            popExitTransition = { fadeOut(transitionSpec) }
+        ) {
             composable(Routes.ROUTINES) {
                 RoutineListScreen(state = state, viewModel = viewModel, navController = navController)
             }
