@@ -1,10 +1,20 @@
 package me.jitish.gymuu.ui
 
+import android.app.Instrumentation
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.os.SystemClock
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import me.jitish.gymuu.GymuuApplication
+import me.jitish.gymuu.data.exercise.Exercise
 import me.jitish.gymuu.ui.exercise.RestTimerAlarmStore
 import me.jitish.gymuu.ui.exercise.RestTimerCompleteReceiver
 import me.jitish.gymuu.ui.exercise.RestTimerNotifier
@@ -27,6 +37,40 @@ class RestTimerAlarmStoreTest {
 
     @After fun cleanUp() {
         app.deleteSharedPreferences(id)
+    }
+
+    @Test fun checkingASetKeepsItsRestTextAndAReplacementSurvivesTheOldDeadline() = runBlocking {
+        val application = Instrumentation.newApplication(GymuuApplication::class.java, context) as GymuuApplication
+        val repo = application.routines
+        repo.load()
+        val routine = repo.state.value.routines.single()
+        val day = routine.days.single().id
+        repo.addBuiltInExercise(routine.id, day, Exercise("press", "Press"))
+        fun row() = repo.state.value.routines.single().days.single().exercises.single()
+        val exercise = row().id
+        val set = row().sets.first().id
+        repo.updateRest(routine.id, day, exercise, ":1")
+        val store = ViewModelStore()
+        withContext(Dispatchers.Main) {
+            val factory = ViewModelProvider.AndroidViewModelFactory(application)
+            val vm = ViewModelProvider.create(store, factory)[AppViewModel::class]
+            try {
+                vm.updateSet(routine.id, day, exercise, set, completed = true)
+                assertEquals(":1", row().rest)
+                val timer = vm.workoutTimers.value.getValue(exercise)
+                RestTimerAlarmStore.save(context, timer.copy(
+                    totalSeconds = 60, remainingSeconds = 60,
+                    endElapsedRealtimeMillis = SystemClock.elapsedRealtime() + 60_000,
+                    endWallClockMillis = System.currentTimeMillis() + 60_000
+                ))
+                withTimeout(5_000) { vm.workoutTimers.first { it[exercise]?.totalSeconds == 60 } }
+                assertNull(RestTimerAlarmStore.claim(context, exercise))
+            } finally {
+                vm.updateSet(routine.id, day, exercise, set, completed = false)
+                store.clear()
+            }
+        }
+        repo.flush().join()
     }
 
     @Test fun aQueuedAlarmCannotClaimANewerTimerAndOnlyOneCompletionWins() {

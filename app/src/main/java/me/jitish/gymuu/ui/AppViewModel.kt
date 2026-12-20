@@ -45,12 +45,10 @@ import me.jitish.gymuu.data.routine.exclusiveCustomExercises
 import me.jitish.gymuu.data.settings.AppSettingsRepository
 import me.jitish.gymuu.data.settings.VibrationIntensity
 import me.jitish.gymuu.data.settings.VibrationPattern
-import me.jitish.gymuu.data.settings.VibrationRepeatOptions
 import me.jitish.gymuu.ui.exercise.RestTimerAlarmStore
 import me.jitish.gymuu.ui.exercise.RestTimerCompletion
 import me.jitish.gymuu.ui.exercise.RestTimerNotifier
 import me.jitish.gymuu.ui.exercise.RestTimerRecovery
-import me.jitish.gymuu.ui.exercise.formatRestCountdown
 import me.jitish.gymuu.ui.exercise.isAppInForeground
 import me.jitish.gymuu.ui.exercise.nextTickDelay
 import me.jitish.gymuu.ui.exercise.parseRestTimeToSeconds
@@ -83,28 +81,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var tickerJob: Job? = null
 
     internal val pickerState = combine(
-        exerciseRepository.exercises.map { list -> list.map(::IndexedExercise) },
+        exerciseRepository.exercises.map { library -> library.values.map(::IndexedExercise) },
         routineRepository.state.map { it.customExercises }.distinctUntilChanged(),
         snapshotFlow { searchQuery.text.toString() }, selectedCategory, ::buildPicker
     ).flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, PickerState(loading = true))
 
-    private val settingsState = combine(
-        settingsRepository.vibrationIntensity, settingsRepository.vibrationPattern,
-        settingsRepository.vibrationRepeatCount, settingsRepository.vibrateUntilConfirmed
-    ) { i, p, r, u -> AppSettingsState(i, p, r, u) }
-
-    val uiState: StateFlow<AppUiState> = combine(
-        routineRepository.state, clipboard, settingsState
-    ) { (routines, customs), copied, settings ->
+    val uiState: StateFlow<AppUiState> = combine(routineRepository.state, clipboard) { (routines, customs), copied ->
         AppUiState(
             routines = copied.visibleRoutines(routines),
             customExercises = customs,
             copiedExerciseCount = copied.exercises.size,
-            cutPending = copied.cutFrom != null,
-            vibrationIntensity = settings.intensity,
-            vibrationPattern = settings.pattern,
-            vibrationRepeatCount = settings.repeatCount,
-            vibrateUntilConfirmed = settings.untilConfirmed
+            cutPending = copied.cutFrom != null
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())
 
@@ -113,7 +100,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             Lifecycle.Event.ON_START -> {
                 notifier.cancelRestCompleteVibration()
                 // The receiver may have claimed an alarm while the app was asleep.
-                restTimers.value = RestTimerRecovery.reconcile(app).associateBy { it.routineExerciseId }
+                restTimers.value = RestTimerRecovery.reconcile(app)
                 restartTicker()
             }
 
@@ -146,7 +133,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun startRestTimer(routineId: String, dayId: String, exercise: RoutineExercise, setId: String) {
         val total = parseRestTimeToSeconds(exercise.rest)
         if (total <= 0) return
-        routineRepository.updateRest(routineId, dayId, exercise.id, formatRestCountdown(total))
 
         val timer = RestTimerState(
             routineId = routineId,
@@ -198,12 +184,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val remaining = remainingSeconds(timer.endElapsedRealtimeMillis - SystemClock.elapsedRealtime())
             when {
                 remaining <= 0 -> {
-                    restTimers.update { it - id }
-                    // If the alarm receiver already claimed it, it already delivered completion.
-                    RestTimerAlarmStore.claim(app, id)?.let {
-                        notifier.cancelScheduledTimer(id)
-                        RestTimerCompletion.deliver(app, it)
+                    val finished = RestTimerAlarmStore.claim(app, id)
+                    if (finished == null) {
+                        // The receiver may have won, or the stored timer may still be running.
+                        restTimers.value = RestTimerRecovery.reconcile(app)
+                        return
                     }
+                    restTimers.update { it - id }
+                    notifier.cancelScheduledTimer(id)
+                    RestTimerCompletion.deliver(app, finished)
                 }
 
                 remaining != timer.remainingSeconds ->
@@ -240,7 +229,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // ---------- Picker ----------
 
     internal fun builtInExercise(exerciseId: String): Exercise? =
-        exerciseRepository.exercises.value.firstOrNull { it.exerciseId == exerciseId }
+        exerciseRepository.exercises.value[exerciseId]
 
     fun onCategorySelected(category: ExerciseCategory) {
         _selectedCategory.value = category
@@ -415,6 +404,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---------- Settings ----------
 
+    internal val vibrationIntensity = settingsRepository.vibrationIntensity
+    internal val vibrationPattern = settingsRepository.vibrationPattern
+    internal val vibrationRepeatCount = settingsRepository.vibrationRepeatCount
+    internal val vibrateUntilConfirmed = settingsRepository.vibrateUntilConfirmed
+
     fun updateVibrationIntensity(intensity: VibrationIntensity) =
         settingsRepository.updateVibrationIntensity(intensity)
 
@@ -428,9 +422,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         settingsRepository.updateVibrateUntilConfirmed(enabled)
 
     fun previewRestCompleteVibration(
-        intensity: VibrationIntensity = settingsRepository.vibrationIntensity.value,
-        pattern: VibrationPattern = settingsRepository.vibrationPattern.value,
-        repeatCount: Int = settingsRepository.vibrationRepeatCount.value
+        intensity: VibrationIntensity = vibrationIntensity.value,
+        pattern: VibrationPattern = vibrationPattern.value,
+        repeatCount: Int = vibrationRepeatCount.value
     ) = triggerRestCompleteVibration(app, intensity, pattern, repeatCount)
 
     override fun onCleared() {
@@ -468,20 +462,9 @@ data class AppUiState(
     val routines: List<Routine> = emptyList(),
     val customExercises: List<CustomExercise> = emptyList(),
     val copiedExerciseCount: Int = 0,
-    val cutPending: Boolean = false,
-    val vibrationIntensity: VibrationIntensity = VibrationIntensity.DEFAULT,
-    val vibrationPattern: VibrationPattern = VibrationPattern.DEFAULT,
-    val vibrationRepeatCount: Int = VibrationRepeatOptions.DEFAULT,
-    val vibrateUntilConfirmed: Boolean = false
+    val cutPending: Boolean = false
 ) {
     fun routine(routineId: String): Routine? = routines.firstOrNull { it.id == routineId }
     fun day(routineId: String, dayId: String): WorkoutDay? =
         routine(routineId)?.days?.firstOrNull { it.id == dayId }
 }
-
-private data class AppSettingsState(
-    val intensity: VibrationIntensity,
-    val pattern: VibrationPattern,
-    val repeatCount: Int,
-    val untilConfirmed: Boolean
-)

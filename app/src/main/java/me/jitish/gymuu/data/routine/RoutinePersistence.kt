@@ -101,7 +101,10 @@ internal class RoutinePersistence(
                         name = day.name.orEmpty().ifBlank { "DAY ${index + 1}" },
                         exercises = day.exercises.orEmpty().requireNoNulls().map(::exercise)
                     )
-                }.ifEmpty { listOf(WorkoutDay(unique(null), "DAY 1")) }
+                }.ifEmpty {
+                    require(mediaUrls == null) { "A backup routine has no workout days." }
+                    listOf(WorkoutDay(unique(null), "DAY 1"))
+                }
             )
         }
         return PersistedDomainState(parsed, customs)
@@ -137,11 +140,13 @@ internal class RoutinePersistence(
         val added = imported.routines.map { routine ->
             routine.copy(id = newId(), days = routine.days.map { day ->
                 day.copy(id = newId(), exercises = day.exercises.map { ex ->
-                    val custom = if (ex.source == ExerciseSource.CUSTOM) {
-                        byImportedId.getOrPut(ex.exerciseId ?: ex.id) {
+                    val custom = when {
+                        ex.source != ExerciseSource.CUSTOM -> null
+                        ex.exerciseId == null -> mergeOrReuse(ex.toFallbackCustomExercise())
+                        else -> byImportedId.getOrPut(ex.exerciseId) {
                             mergeOrReuse(ex.toFallbackCustomExercise())
                         }
-                    } else null
+                    }
                     ex.copy(
                         id = newId(),
                         exerciseId = custom?.id ?: ex.exerciseId,

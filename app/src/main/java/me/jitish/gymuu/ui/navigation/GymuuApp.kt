@@ -111,7 +111,7 @@ fun GymuuApp(viewModel: AppViewModel) {
                 RoutineListScreen(state = state, viewModel = viewModel, navController = navController)
             }
             composable(Routes.SETTINGS) {
-                SettingsScreen(state = state, viewModel = viewModel, navController = navController)
+                SettingsScreen(viewModel = viewModel, navController = navController)
             }
             composable(
                 route = Routes.WORKOUT,

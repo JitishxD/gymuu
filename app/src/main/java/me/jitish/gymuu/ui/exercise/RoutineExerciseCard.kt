@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.jitish.gymuu.data.routine.ExerciseSource
 import me.jitish.gymuu.data.routine.RoutineExercise
+import me.jitish.gymuu.data.routine.TIME_INPUT_PATTERN
 import me.jitish.gymuu.ui.AppViewModel
 import me.jitish.gymuu.ui.RestTimerState
 import me.jitish.gymuu.ui.components.CompactIconButton
@@ -184,7 +185,7 @@ internal fun RoutineExerciseCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 4.dp)
+                        .padding(start = 4.dp, end = 4.dp, bottom = 8.dp)
                         .clip(RoundedCornerShape(7.dp))
                         .background(if (customMedia) GymuuBlack else Color.White)
                         .padding(if (customMedia) 9.dp else 5.dp),

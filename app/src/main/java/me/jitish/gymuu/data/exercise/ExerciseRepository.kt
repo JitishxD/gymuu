@@ -9,13 +9,14 @@ import kotlinx.coroutines.withContext
 import java.io.Reader
 
 class ExerciseRepository(private val context: Context) {
-    private val _exercises = MutableStateFlow<List<Exercise>>(emptyList())
-    val exercises: StateFlow<List<Exercise>> = _exercises
+    private val _exercises = MutableStateFlow<Map<String, Exercise>>(emptyMap())
+    val exercises: StateFlow<Map<String, Exercise>> = _exercises
 
     suspend fun loadExercises() = withContext(Dispatchers.IO) {
         if (_exercises.value.isNotEmpty()) return@withContext
 
         _exercises.value = context.assets.open(EXERCISE_ASSET).bufferedReader().use(::readExercises)
+            .associateBy(Exercise::exerciseId)
     }
 }
 

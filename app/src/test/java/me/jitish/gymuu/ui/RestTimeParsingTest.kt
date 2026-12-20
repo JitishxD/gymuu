@@ -1,11 +1,21 @@
 package me.jitish.gymuu.ui
 
+import me.jitish.gymuu.data.routine.normalizeRest
 import me.jitish.gymuu.ui.exercise.formatRestCountdown
 import me.jitish.gymuu.ui.exercise.parseRestTimeToSeconds
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RestTimeParsingTest {
+    @Test fun malformedCustomDefaultsKeepRestDisabled() {
+        for (invalid in listOf("abc", "x:30", ":", "1:2:3", "12345")) {
+            assertEquals(invalid, "0:00", normalizeRest(invalid))
+        }
+        assertEquals("1:30", normalizeRest(" "))
+        assertEquals("2:00", normalizeRest(" 2 "))
+        assertEquals(":30", normalizeRest(":30"))
+    }
+
     @Test fun blankAndZeroMeanNoTimer() {
         assertEquals(0, parseRestTimeToSeconds(""))
         assertEquals(0, parseRestTimeToSeconds("0"))

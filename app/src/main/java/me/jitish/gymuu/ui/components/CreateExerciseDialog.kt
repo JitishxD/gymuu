@@ -63,8 +63,8 @@ import kotlinx.coroutines.withContext
 import me.jitish.gymuu.FilePicker
 import me.jitish.gymuu.data.routine.CreateExerciseDraft
 import me.jitish.gymuu.data.routine.CustomExercise
+import me.jitish.gymuu.data.routine.TIME_INPUT_PATTERN
 import me.jitish.gymuu.data.routine.isRemoteMedia
-import me.jitish.gymuu.ui.exercise.TIME_INPUT_PATTERN
 import me.jitish.gymuu.ui.media.PickedMedia
 import me.jitish.gymuu.ui.media.checkPickedMedia
 import me.jitish.gymuu.ui.media.inferExerciseMediaMimeType

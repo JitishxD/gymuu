@@ -96,12 +96,13 @@ class RoutineRepositoryTest {
         repo.addDay(routine.id)
         val before = repo.state.value.routines.single().days
         val updated = exercise.copy(gifUrl = "https://example.com/new.gif")
-        repo.refreshBuiltInGifUrls(listOf(updated))
+        val library = mapOf(updated.exerciseId to updated)
+        repo.refreshBuiltInGifUrls(library)
         val after = repo.state.value.routines.single().days
         assertEquals(updated.gifUrl, after.first().exercises.first().gifUrl)
         assertSame(before.first().exercises.last(), after.first().exercises.last())
         assertSame(before.last(), after.last())
-        repo.refreshBuiltInGifUrls(listOf(updated))
+        repo.refreshBuiltInGifUrls(library)
         assertSame(after, repo.state.value.routines.single().days)
     }
 
@@ -160,6 +161,22 @@ class RoutineRepositoryTest {
         assertEquals(after, open().state.value)
     }
 
+    @Test fun unlinkedCustomRowsCannotClaimAnotherRowsExerciseId() {
+        val repo = open()
+        val backup = zip(
+            "state.json" to """{"version":1,"routines":[{"name":"R","days":[{"exercises":[
+                {"id":"shared","source":"CUSTOM","name":"Row"},
+                {"exerciseId":"shared","source":"CUSTOM","name":"Curl"},
+                {"exerciseId":"shared","source":"CUSTOM","name":"Old curl"}]}]}]}""",
+            "media.json" to "{}"
+        )
+        repo.importBackupFrom(backup.inputStream())
+        val state = open().state.value
+        val customs = state.customExercises.associateBy { it.id }
+        val rows = state.routines.last().days.single().exercises
+        assertEquals(listOf("Row", "Curl", "Curl"), rows.map { customs[it.exerciseId]?.name })
+    }
+
     @Test fun deletedLibraryEntryStillExportsItsWorkoutMedia() {
         val repo = open()
         val r = repo.state.value.routines.single()
@@ -198,7 +215,7 @@ class RoutineRepositoryTest {
         }
         val repo = RoutineRepository(failingContext, scope).apply { load() }
         val backup = zip(
-            "state.json" to """{"version":1,"routines":[{"name":"Press"}],
+            "state.json" to """{"version":1,"routines":[{"name":"Press","days":[{"name":"D"}]}],
                 "customExercises":[{"name":"Curl","mediaUrl":"content://pick"}]}""",
             "media.json" to """{"content://pick":{"entry":"media/0.gif"}}""",
             "media/0.gif" to "demo"
@@ -231,7 +248,7 @@ class RoutineRepositoryTest {
         val repo = open()
         val original = repo.state.value
         val prefsBefore = prefs.all
-        val state = "state.json" to """{"version":1,"routines":[{"name":"Push"}]}"""
+        val state = "state.json" to """{"version":1,"routines":[{"name":"Push","days":[{"name":"D"}]}]}"""
         val manifest = "media.json" to """{"content://pick":{"entry":"media/0.gif"}}"""
         val media = "media/0.gif" to "abc"
         val complete = zip(state, media, manifest)
@@ -244,8 +261,10 @@ class RoutineRepositoryTest {
             zip("state.json" to " ".repeat(8 * 1024 * 1024 + 1), "media.json" to "{}"),
             state.second.toByteArray(),
             zip("state.json" to """{"version":1,"routines":[]}""", "media.json" to "{}"),
-            zip("state.json" to """{"version":1,"routines":[{"name":"R"}],"customExercises":[{"name":"x","id":"1"},{"name":"y","id":"1"}]}""", "media.json" to "{}"),
-            zip("state.json" to """{"version":1,"routines":[{"name":"R"}],"customExercises":[{"name":"x","mediaUrl":"file:///missing.gif"}]}""", "media.json" to "{}")
+            zip("state.json" to """{"version":1,"routines":[{"name":"R"}]}""", "media.json" to "{}"),
+            zip("state.json" to """{"version":1,"routines":[{"name":"R","days":[]}]}""", "media.json" to "{}"),
+            zip("state.json" to """{"version":1,"routines":[{"days":[{"name":"D"}]}],"customExercises":[{"name":"x","id":"1"},{"name":"y","id":"1"}]}""", "media.json" to "{}"),
+            zip("state.json" to """{"version":1,"routines":[{"days":[{"name":"D"}]}],"customExercises":[{"name":"x","mediaUrl":"file:///missing.gif"}]}""", "media.json" to "{}")
         )
         bad.forEachIndexed { i, bytes ->
             assertThrows("case $i", Exception::class.java) { repo.importBackupFrom(bytes.inputStream()) }

@@ -291,9 +291,8 @@ internal class RoutineRepository(context: Context, private val scope: CoroutineS
 
     /** Keeps saved routines in sync when the bundled GIF URLs change between app updates. */
     @Synchronized
-    fun refreshBuiltInGifUrls(exercises: List<Exercise>) {
-        if (exercises.isEmpty()) return
-        val library by lazy(LazyThreadSafetyMode.NONE) { exercises.associateBy(Exercise::exerciseId) }
+    fun refreshBuiltInGifUrls(library: Map<String, Exercise>) {
+        if (library.isEmpty()) return
         setRoutines(state.value.routines.mapExercises { row ->
             if (row.source != ExerciseSource.BUILT_IN) return@mapExercises row
             val url = library[row.exerciseId]?.gifUrl
@@ -310,16 +309,16 @@ internal class RoutineRepository(context: Context, private val scope: CoroutineS
     fun importBackupFrom(input: InputStream, recover: Boolean = false): String {
         val merged = backupArchive.read(input) { json, media ->
             val imported = persistence.decode(json, media)
+            val current = state.value
+            check(if (recover) loadFailed.value && current.routines.isEmpty() else current.routines.isNotEmpty()) {
+                "Workout storage changed. Please retry."
+            }
+            // Let edits and saves continue while comparing media and encoding the merged snapshot.
+            val result = persistence.mergeImportedState(
+                imported, current.routines, current.customExercises, mediaStore::sameMedia
+            )
+            val jsonToSave = persistence.exportBackup(result.routines, result.customExercises)
             synchronized(writer) {
-                val current = state.value
-                check(if (recover) loadFailed.value && current.routines.isEmpty() else current.routines.isNotEmpty()) {
-                    "Workout storage changed. Please retry."
-                }
-                val result = persistence.mergeImportedState(
-                    imported, current.routines, current.customExercises, mediaStore::sameMedia
-                )
-                // Encode before taking the edit lock so typing can continue during a large import.
-                val jsonToSave = persistence.exportBackup(result.routines, result.customExercises)
                 synchronized(this) {
                     check(state.value === current) { "Workouts changed during import. Please retry." }
                     persistence.persistState(jsonToSave, preserveUnreadable = recover)
@@ -328,8 +327,8 @@ internal class RoutineRepository(context: Context, private val scope: CoroutineS
                     loadFailed.value = false
                     saveFailed.value = false
                 }
-                result
             }
+            result
         }
 
         val routines = if (merged.routinesAdded == 1) "1 routine" else "${merged.routinesAdded} routines"

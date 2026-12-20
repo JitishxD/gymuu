@@ -33,11 +33,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import me.jitish.gymuu.data.settings.VibrationIntensity
 import me.jitish.gymuu.data.settings.VibrationPattern
 import me.jitish.gymuu.data.settings.VibrationRepeatOptions
-import me.jitish.gymuu.ui.AppUiState
 import me.jitish.gymuu.ui.AppViewModel
 import me.jitish.gymuu.ui.components.SectionHeading
 import me.jitish.gymuu.ui.components.TopTitleBar
@@ -49,7 +49,6 @@ import me.jitish.gymuu.ui.theme.GymuuMuted
 
 @Composable
 internal fun SettingsScreen(
-    state: AppUiState,
     viewModel: AppViewModel,
     navController: NavHostController
 ) {
@@ -75,10 +74,10 @@ internal fun SettingsScreen(
             item { AlertPermissionsPanel() }
             item {
                 VibrationIntensityPanel(
-                    intensity = state.vibrationIntensity,
-                    pattern = state.vibrationPattern,
-                    repeatCount = state.vibrationRepeatCount,
-                    vibrateUntilConfirmed = state.vibrateUntilConfirmed,
+                    intensity = viewModel.vibrationIntensity.collectAsStateWithLifecycle().value,
+                    pattern = viewModel.vibrationPattern.collectAsStateWithLifecycle().value,
+                    repeatCount = viewModel.vibrationRepeatCount.collectAsStateWithLifecycle().value,
+                    vibrateUntilConfirmed = viewModel.vibrateUntilConfirmed.collectAsStateWithLifecycle().value,
                     onIntensityChange = viewModel::updateVibrationIntensity,
                     onPatternChange = viewModel::updateVibrationPattern,
                     onRepeatCountChange = viewModel::updateVibrationRepeatCount,

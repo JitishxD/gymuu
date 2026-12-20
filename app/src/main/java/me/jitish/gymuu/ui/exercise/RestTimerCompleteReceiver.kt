@@ -61,11 +61,11 @@ internal fun RestTimerState.remainingMillis(elapsedNow: Long, wallNow: Long, cur
     return remaining.coerceAtMost(totalSeconds * 1_000L)
 }
 
-/** Reconcile on foreground entry or after Android clears scheduled alarms at boot. */
+/** Restore live countdowns from the same deadlines used to claim alarms. */
 internal object RestTimerRecovery {
-    fun reconcile(context: Context): List<RestTimerState> {
+    fun reconcile(context: Context): Map<String, RestTimerState> {
         val timers = RestTimerAlarmStore.loadAll(context)
-        if (timers.isEmpty()) return emptyList()
+        if (timers.isEmpty()) return emptyMap()
         val notifier = RestTimerNotifier(context)
         val boot = RestTimerAlarmStore.bootCount(context)
         val wallNow = System.currentTimeMillis()
@@ -89,6 +89,6 @@ internal object RestTimerRecovery {
             if (isAppInForeground()) notifier.cancelRunningTimer(live.routineExerciseId)
             else notifier.showRunningTimer(live)
             live
-        }
+        }.associateBy { it.routineExerciseId }
     }
 }

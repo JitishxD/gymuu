@@ -7,14 +7,13 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import me.jitish.gymuu.data.routine.TIME_INPUT_PATTERN
 import me.jitish.gymuu.data.settings.VibrationIntensity
 import me.jitish.gymuu.data.settings.VibrationPattern
 import me.jitish.gymuu.data.settings.VibrationRepeatOptions
 
 internal const val MAX_REST_SECONDS = 5999 // 99:59
 private const val REPEAT_GAP_MILLIS = 300L
-
-internal val TIME_INPUT_PATTERN = Regex("""^(\d{0,4})(?::(\d{0,2}))?$""")
 
 /** Returns 0 for "no rest" (blank, 0, 0:00); never invents a default. */
 internal fun parseRestTimeToSeconds(restValue: String): Int {
