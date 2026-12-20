@@ -1,11 +1,22 @@
 package me.jitish.gymuu.ui.media
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.media.MediaCodecList
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import me.jitish.gymuu.data.media.ExerciseMediaStore
+import me.jitish.gymuu.data.routine.CreateExerciseDraft
+import me.jitish.gymuu.data.routine.isRemoteMedia
+import java.io.IOException
+import java.net.URI
+import java.net.URISyntaxException
 
 internal fun inferExerciseMediaMimeType(mediaUrl: String, detectedMimeType: String?): String? {
     detectedMimeType
@@ -28,50 +39,96 @@ internal fun inferExerciseMediaMimeType(mediaUrl: String, detectedMimeType: Stri
     }
 }
 
-internal fun isVideoMedia(mediaUrl: String, mimeType: String?): Boolean {
-    if (mimeType.isVideoMimeType()) return true
-
-    val path = mediaUrl.substringBefore('?').substringBefore('#').lowercase()
-    return listOf(".mp4", ".m4v", ".mov", ".webm", ".3gp", ".3gpp", ".mkv", ".avi").any(path::endsWith)
-}
+internal fun isVideoMedia(mediaUrl: String, mimeType: String?): Boolean =
+    inferExerciseMediaMimeType(mediaUrl, mimeType).isVideoMimeType()
 
 internal fun webMediaLinkError(mediaUrl: String, mimeType: String?): String? {
     if (mediaUrl.isBlank()) return null
-    if (!mediaUrl.isWebMediaLink()) return "Use a direct http or https media link."
+    val link = try {
+        URI(mediaUrl)
+    } catch (_: URISyntaxException) {
+        null
+    }
+    if (!mediaUrl.isRemoteMedia() || link?.host.isNullOrBlank() || link.path.isNullOrBlank()) {
+        return "Use a direct http or https media link."
+    }
     if (!isMediaMimeType(mimeType)) return "Use a direct GIF, image, or video file link."
     return null
 }
 
-internal fun pickedMediaTypeError(mimeType: String?): String? {
-    return if (isMediaMimeType(mimeType)) null else "Choose a GIF, image, or video file."
+internal data class PickedMedia(val mimeType: String?, val error: String?)
+
+internal fun checkPickedMedia(context: Context, uri: Uri): PickedMedia = try {
+    val mimeType = inferExerciseMediaMimeType(uri.toString(), context.contentResolver.getType(uri))
+    val error = when {
+        !isMediaMimeType(mimeType) -> "Choose a GIF, image, or video file."
+        mimeType.isVideoMimeType() -> pickedVideoError(context, uri)
+        else -> null
+    }
+    PickedMedia(mimeType, error)
+} catch (_: IOException) {
+    PickedMedia(null, "This file could not be read. Choose another file.")
+} catch (_: SecurityException) {
+    PickedMedia(null, "Access to this file expired. Choose it again.")
+} catch (_: IllegalArgumentException) {
+    PickedMedia(null, "This file could not be opened. Choose another file.")
 }
 
-internal fun pickedMediaError(context: Context, uri: Uri, mimeType: String?): String? {
-    pickedMediaTypeError(mimeType)?.let { return it }
-    if (!mimeType.isVideoMimeType()) return null
-
-    return pickedVideoError(context, uri)
+internal suspend fun savePickedMedia(
+    context: Context,
+    draft: CreateExerciseDraft,
+    onConfirm: (CreateExerciseDraft) -> Unit
+): Boolean {
+    val source = draft.mediaUrl ?: return false
+    val store = ExerciseMediaStore(context)
+    var unclaimed: String? = null
+    try {
+        val local = withContext(Dispatchers.IO) {
+            try {
+                store.open(source)?.use { input ->
+                    // Track ownership here in case dismissal cancels the return to Main.
+                    unclaimed = store.store(source, draft.mediaMimeType, input)
+                }
+                unclaimed?.takeIf { url ->
+                    isVideoMedia(source, draft.mediaMimeType) || store.hasReadableImage(url)
+                }
+            } catch (_: IOException) {
+                null
+            } catch (_: SecurityException) {
+                null
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        } ?: return false
+        onConfirm(draft.copy(mediaUrl = local))
+        unclaimed = null
+        return true
+    } finally {
+        unclaimed?.let { file ->
+            withContext(NonCancellable + Dispatchers.IO) { store.delete(file) }
+        }
+    }
 }
 
-internal fun mediaAttachmentLabel(mediaUrl: String, mediaMimeType: String): String {
-    val inferredMimeType = inferExerciseMediaMimeType(mediaUrl, null)
+// Check the local copy without reopening the picker grant or allocating the full image.
+private fun ExerciseMediaStore.hasReadableImage(url: String): Boolean {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    open(url)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    return bounds.outWidth > 0 && bounds.outHeight > 0
+}
+
+internal fun mediaAttachmentLabel(mediaUrl: String, mediaMimeType: String?): String {
+    val type = inferExerciseMediaMimeType(mediaUrl, mediaMimeType)
     return when {
-        mediaMimeType.equals("image/gif", ignoreCase = true) ||
-            inferredMimeType.equals("image/gif", ignoreCase = true) -> "GIF SELECTED"
-        mediaMimeType.startsWith("image/", ignoreCase = true) ||
-            inferredMimeType?.startsWith("image/") == true -> "IMAGE SELECTED"
-        mediaMimeType.startsWith("video/", ignoreCase = true) ||
-            inferredMimeType?.startsWith("video/") == true -> "VIDEO SELECTED"
-        mediaUrl.isWebMediaLink() -> "LINK SELECTED"
+        type.equals("image/gif", ignoreCase = true) -> "GIF SELECTED"
+        type?.startsWith("image/", ignoreCase = true) == true -> "IMAGE SELECTED"
+        type.isVideoMimeType() -> "VIDEO SELECTED"
+        mediaUrl.isRemoteMedia() -> "LINK SELECTED"
         else -> "MEDIA SELECTED"
     }
 }
 
-internal fun String.isWebMediaLink(): Boolean {
-    return startsWith("http://", ignoreCase = true) || startsWith("https://", ignoreCase = true)
-}
-
-internal fun String?.isVideoMimeType(): Boolean {
+private fun String?.isVideoMimeType(): Boolean {
     return this?.startsWith("video/", ignoreCase = true) == true
 }
 
@@ -120,8 +177,13 @@ private fun pickedVideoFrameError(context: Context, uri: Uri): String? {
             return "This video has no readable frame size. Choose another video."
         }
 
-        val frame = retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-            ?: retriever.getFrameAtTime(-1L)
+        val option = MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+        val frame = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            retriever.getScaledFrameAtTime(0L, option, 256, 256)
+                ?: retriever.getScaledFrameAtTime(-1L, option, 256, 256)
+        } else {
+            retriever.getFrameAtTime(0L, option) ?: retriever.getFrameAtTime(-1L)
+        }
         val hasFrame = frame != null && frame.width > 0 && frame.height > 0
         frame?.recycle()
 

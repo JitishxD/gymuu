@@ -5,12 +5,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.DrawerValue
@@ -28,19 +29,26 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
 import me.jitish.gymuu.data.exercise.Exercise
+import me.jitish.gymuu.data.routine.ExerciseSource
 import me.jitish.gymuu.data.routine.RoutineExercise
 import me.jitish.gymuu.data.routine.RoutineExercisePastePosition
 import me.jitish.gymuu.data.routine.WorkoutDay
 import me.jitish.gymuu.ui.AppUiState
 import me.jitish.gymuu.ui.AppViewModel
+import me.jitish.gymuu.ui.components.AppNavigationDrawer
+import me.jitish.gymuu.ui.components.ConfirmDeleteDialog
 import me.jitish.gymuu.ui.components.EmptyState
 import me.jitish.gymuu.ui.components.GymuuFab
 import me.jitish.gymuu.ui.components.NameDialog
-import me.jitish.gymuu.ui.components.AppNavigationDrawer
 import me.jitish.gymuu.ui.components.WorkoutHeader
 import me.jitish.gymuu.ui.exercise.ExerciseInfoDialog
 import me.jitish.gymuu.ui.exercise.RoutineExerciseCard
@@ -58,48 +66,49 @@ internal fun WorkoutDayScreen(
     dayId: String
 ) {
     val context = LocalContext.current
+    val timers = viewModel.workoutTimers.collectAsStateWithLifecycle()
+    val restCompletionLocked by remember(timers) { derivedStateOf { timers.value.isNotEmpty() } }
     val routine = state.routine(routineId)
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     var dayToRename by remember { mutableStateOf<WorkoutDay?>(null) }
+    var dayToDelete by remember { mutableStateOf<WorkoutDay?>(null) }
+    var confirmBulkDelete by remember { mutableStateOf(false) }
+    var confirmDiscardCut by remember { mutableStateOf(false) }
     var selectedInfoExercise by remember { mutableStateOf<Exercise?>(null) }
     var selectedRoutineExerciseInfo by remember { mutableStateOf<RoutineExercise?>(null) }
     var pendingDayId by remember { mutableStateOf<String?>(null) }
     var selectedExerciseIds by rememberSaveable(routineId, dayId) { mutableStateOf(emptyList<String>()) }
     var bulkSelectionDayId by rememberSaveable(routineId, dayId) { mutableStateOf<String?>(null) }
     var pasteAnchor by remember { mutableStateOf<PasteAnchor?>(null) }
-    var pendingCut by remember { mutableStateOf<PendingExerciseCut?>(null) }
     val days = routine?.days.orEmpty()
-    val exercisesById = remember(state.exercises) { state.exercises.associateBy { it.exerciseId } }
     val routeDayIndex = days.indexOfFirst { it.id == dayId }.takeIf { it >= 0 } ?: 0
     val pagerState = rememberPagerState(initialPage = routeDayIndex, pageCount = { days.size })
     val activeDay = days.getOrNull(pagerState.currentPage.coerceIn(0, (days.size - 1).coerceAtLeast(0)))
-    val bulkSelectionActive = bulkSelectionDayId == activeDay?.id
-    val copiedExercisesCount = state.copiedExercises.size
+    val bulkSelectionActive = activeDay != null && bulkSelectionDayId == activeDay.id
+    val copiedExercisesCount = state.copiedExerciseCount
     val bulkToolbarVisible = bulkSelectionActive || copiedExercisesCount > 0
-    val activeExerciseIds = activeDay?.exercises.orEmpty().map { it.id }
-    val selectedExerciseIdSet = selectedExerciseIds.toSet()
-    val selectedExercises = selectedRoutineExercises(activeDay, selectedExerciseIds)
-
-    fun closeRenameDayDialog() {
-        dayToRename = null
+    val selectedExerciseIdSet = remember(selectedExerciseIds) { selectedExerciseIds.toSet() }
+    val selectedExercises = remember(activeDay, selectedExerciseIdSet) {
+        selectedRoutineExercises(activeDay, selectedExerciseIdSet)
     }
 
     fun closeBulkSelection() {
         selectedExerciseIds = emptyList()
         bulkSelectionDayId = null
+        confirmBulkDelete = false
     }
 
     fun cancelBulkActions() {
-        val restoredCount = pendingCut?.let { cut ->
-            viewModel.restoreCutExercises(cut.routineId, cut.dayId, cut.exercises)
-        } ?: 0
         closeBulkSelection()
         pasteAnchor = null
-        pendingCut = null
+        if (viewModel.hasDeletedCutSource()) {
+            confirmDiscardCut = true
+            return
+        }
         viewModel.clearCopiedExercises()
-        if (restoredCount > 0) {
-            Toast.makeText(context, "Cut reversed.", Toast.LENGTH_SHORT).show()
+        if (state.cutPending) {
+            Toast.makeText(context, "Cut cancelled.", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -113,33 +122,23 @@ internal fun WorkoutDayScreen(
     }
 
     fun showRestTimeRemainingToast() {
-        val activeTimer = state.restTimers.values.firstOrNull() ?: return
+        val activeTimer = timers.value.values.firstOrNull() ?: return
         val remainingTime = formatRestCountdown(activeTimer.remainingSeconds)
         Toast.makeText(context, "Rest time left: $remainingTime", Toast.LENGTH_SHORT).show()
     }
 
     fun copySelectedExercises() {
         if (selectedExercises.isEmpty()) return
-        pendingCut = null
         viewModel.copyExercises(selectedExercises)
         Toast.makeText(context, "Copied ${selectedExercises.size} exercises.", Toast.LENGTH_SHORT).show()
         closeBulkSelection()
     }
 
     fun cutSelectedExercises() {
-        val targetRoutine = routine ?: return
         val targetDay = activeDay ?: return
-        val selectedIds = selectedExercises.map { it.id }.toSet()
-        if (selectedIds.isEmpty()) return
-        val cutExercises = targetDay.exercises.mapIndexedNotNull { index, exercise ->
-            if (exercise.id in selectedIds) IndexedValue(index, exercise) else null
-        }
-        if (cutExercises.isEmpty()) return
-
-        pendingCut = PendingExerciseCut(targetRoutine.id, targetDay.id, cutExercises)
-        viewModel.copyExercises(cutExercises.map { it.value })
-        viewModel.removeExercises(targetRoutine.id, targetDay.id, selectedIds)
-        Toast.makeText(context, "Cut ${selectedIds.size} exercises.", Toast.LENGTH_SHORT).show()
+        if (selectedExercises.isEmpty()) return
+        viewModel.cutExercises(routineId, targetDay.id, selectedExercises)
+        Toast.makeText(context, "Cut ${selectedExercises.size} exercises.", Toast.LENGTH_SHORT).show()
         closeBulkSelection()
     }
 
@@ -152,18 +151,19 @@ internal fun WorkoutDayScreen(
             anchorExerciseId = anchor?.exerciseId,
             position = position
         )
+        pasteAnchor = null
         if (pastedCount > 0) {
-            pendingCut = null
             Toast.makeText(context, "Pasted $pastedCount exercises.", Toast.LENGTH_SHORT).show()
             closeBulkSelection()
-            pasteAnchor = null
+        } else {
+            Toast.makeText(context, "Couldn't paste. Choose a different location.", Toast.LENGTH_SHORT).show()
         }
     }
 
     fun deleteSelectedExercises() {
         val targetRoutine = routine ?: return
         val targetDay = activeDay ?: return
-        val selectedIds = selectedExercises.map { it.id }.toSet()
+        val selectedIds = selectedExercises.mapTo(HashSet()) { it.id }
         if (selectedIds.isEmpty()) return
 
         viewModel.removeExercises(targetRoutine.id, targetDay.id, selectedIds)
@@ -182,7 +182,7 @@ internal fun WorkoutDayScreen(
     }
 
     fun dismissPastePlacement() {
-        if (pendingCut != null) {
+        if (state.cutPending) {
             cancelBulkActions()
         } else {
             pasteAnchor = null
@@ -200,21 +200,16 @@ internal fun WorkoutDayScreen(
         cancelBulkActions()
     }
 
-    LaunchedEffect(routine?.days?.size, dayId) {
-        if (routine != null && days.isNotEmpty() && state.day(routineId, dayId) == null) {
-            routine.days.firstOrNull()?.let {
-                navController.navigate(Routes.workout(routine.id, it.id)) { popUpTo(Routes.ROUTINES) }
+    LaunchedEffect(routine?.id) {
+        if (routine == null && navController.currentDestination?.route == Routes.WORKOUT) {
+            navController.navigate(Routes.ROUTINES) {
+                popUpTo(Routes.WORKOUT) { inclusive = true }
+                launchSingleTop = true
             }
         }
     }
 
-    LaunchedEffect(routine?.id, dayId) {
-        if (days.isNotEmpty() && pagerState.currentPage != routeDayIndex) {
-            pagerState.scrollToPage(routeDayIndex.coerceIn(0, days.lastIndex))
-        }
-    }
-
-    LaunchedEffect(days.map { it.id }, pendingDayId) {
+    LaunchedEffect(days.size, pendingDayId) {
         val targetId = pendingDayId ?: return@LaunchedEffect
         val targetIndex = days.indexOfFirst { it.id == targetId }
         if (targetIndex >= 0) {
@@ -230,17 +225,14 @@ internal fun WorkoutDayScreen(
     }
 
     LaunchedEffect(activeDay?.id) {
-        closeBulkSelection()
+        if (bulkSelectionDayId != activeDay?.id) closeBulkSelection()
     }
 
-    LaunchedEffect(routine?.id, activeDay?.id) {
+    val settledDay = days.getOrNull(pagerState.settledPage)
+    LaunchedEffect(routine?.id, settledDay?.id) {
         val activeRoutine = routine ?: return@LaunchedEffect
-        val day = activeDay ?: return@LaunchedEffect
+        val day = settledDay ?: return@LaunchedEffect
         viewModel.rememberLastWorkout(activeRoutine.id, day.id)
-    }
-
-    LaunchedEffect(activeExerciseIds) {
-        selectedExerciseIds = selectedExerciseIds.filter { it in activeExerciseIds }
     }
 
     ModalNavigationDrawer(
@@ -284,6 +276,8 @@ internal fun WorkoutDayScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
+                        .consumeWindowInsets(padding)
+                        .imePadding()
                 ) {
                     WorkoutHeader(
                         routineTitle = routine.name,
@@ -295,7 +289,7 @@ internal fun WorkoutDayScreen(
                                 pendingDayId = newDay.id
                             }
                         },
-                        onRemoveDay = { viewModel.removeDay(routine.id, activeDay.id) },
+                        onRemoveDay = { dayToDelete = activeDay },
                         onPrevious = {
                             scope.launch {
                                 val previous = (pagerState.currentPage - 1).coerceAtLeast(0)
@@ -308,7 +302,7 @@ internal fun WorkoutDayScreen(
                                 pagerState.animateScrollToPage(next)
                             }
                         },
-                        modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp)
+                        modifier = Modifier.padding(start = 7.dp, end = 7.dp, top = 4.dp)
                     )
 
                     if (bulkToolbarVisible) {
@@ -317,56 +311,49 @@ internal fun WorkoutDayScreen(
                             selectedCount = selectedExercises.size,
                             exerciseCount = activeDay.exercises.size,
                             copiedCount = copiedExercisesCount,
+                            cutPending = state.cutPending,
                             onSelectAll = {
                                 selectedExerciseIds = selectAllOrClearExerciseIds(activeDay, selectedExercises.size)
                             },
                             onCopy = ::copySelectedExercises,
                             onCut = ::cutSelectedExercises,
                             onPaste = { pasteCopiedExercises() },
-                            onDelete = ::deleteSelectedExercises,
+                            onDelete = { confirmBulkDelete = true },
                             onClear = ::cancelBulkActions,
                             modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp)
                         )
                     }
 
+                    val direction = LocalLayoutDirection.current
+                    val width = LocalWindowInfo.current.containerDpSize.width -
+                        padding.calculateLeftPadding(direction) - padding.calculateRightPadding(direction)
+                    // Allow for list and card padding, two 48dp buttons, dividers and scaled labels.
+                    val stackedSets = width < 174.dp + with(LocalDensity.current) { 13.sp.toDp() * 12 }
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        beyondViewportPageCount = 1
+                        beyondViewportPageCount = 1,
+                        key = { days[it].id }
                     ) { page ->
                         val day = days[page]
                         val exercises = day.exercises
-                        val listState = rememberLazyListState()
                         val pageActive = page == pagerState.currentPage
-                        val autoplayExerciseIds by remember(listState) {
-                            derivedStateOf {
-                                listState.layoutInfo.visibleItemsInfo
-                                    .mapNotNull { item ->
-                                        val exerciseId = item.key as? String ?: return@mapNotNull null
-                                        val visibleStart = maxOf(item.offset, listState.layoutInfo.viewportStartOffset)
-                                        val visibleEnd = minOf(item.offset + item.size, listState.layoutInfo.viewportEndOffset)
-                                        val visiblePixels = (visibleEnd - visibleStart).coerceAtLeast(0)
-                                        val visibleFraction = visiblePixels.toFloat() / item.size.coerceAtLeast(1)
-
-                                        exerciseId.takeIf { visibleFraction >= MEDIA_AUTOPLAY_VISIBLE_FRACTION }
-                                    }
-                                    .toSet()
-                            }
-                        }
                         LazyColumn(
-                            state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 18.dp, bottom = 96.dp),
-                            verticalArrangement = Arrangement.spacedBy(22.dp)
+                            contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 16.dp, bottom = 108.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             if (exercises.isEmpty()) {
                                 item { EmptyState("Add exercises to build this workout") }
                             } else {
                                 itemsIndexed(exercises, key = { _, item -> item.id }) { index, exercise ->
-                                    val mediaActive = pageActive && exercise.id in autoplayExerciseIds
+                                    val restTimer by remember(timers, exercise.id) {
+                                        derivedStateOf { timers.value[exercise.id] }
+                                    }
                                     RoutineExerciseCard(
+                                        stackedSets = stackedSets,
                                         index = index + 1,
                                         routineId = routine.id,
                                         dayId = day.id,
@@ -389,7 +376,9 @@ internal fun WorkoutDayScreen(
                                             }
                                         },
                                         onInfoClick = {
-                                            val info = exercise.exerciseId?.let(exercisesById::get)
+                                            val info = if (exercise.source == ExerciseSource.BUILT_IN) {
+                                                exercise.exerciseId?.let(viewModel::builtInExercise)
+                                            } else null
                                             if (info != null) {
                                                 selectedInfoExercise = info
                                             } else {
@@ -403,11 +392,10 @@ internal fun WorkoutDayScreen(
                                         canMoveDown = index < exercises.lastIndex,
                                         onMoveUp = { viewModel.moveExercise(routine.id, day.id, exercise.id, -1) },
                                         onMoveDown = { viewModel.moveExercise(routine.id, day.id, exercise.id, 1) },
-                                        restTimer = state.restTimers[exercise.id],
-                                        restCompletionLocked = state.restTimers.isNotEmpty(),
+                                        restTimer = restTimer,
+                                        restCompletionLocked = restCompletionLocked,
                                         onRestCompletionBlocked = ::showRestTimeRemainingToast,
-                                        mediaResetKey = activeDay.id,
-                                        mediaActive = mediaActive
+                                        mediaActive = pageActive
                                     )
                                 }
                             }
@@ -418,15 +406,48 @@ internal fun WorkoutDayScreen(
         }
     }
 
+    dayToDelete?.let { day ->
+        ConfirmDeleteDialog(
+            title = "DELETE DAY",
+            text = "Delete ${day.name} and all its exercises?",
+            onDismiss = { dayToDelete = null },
+            onConfirm = {
+                viewModel.removeDay(routineId, day.id)
+                dayToDelete = null
+            }
+        )
+    }
+
+    if (confirmDiscardCut && state.cutPending) {
+        ConfirmDeleteDialog(
+            title = "DELETE CUT EXERCISES",
+            text = "The original workout day was deleted. Delete the cut exercises from the clipboard too?",
+            onDismiss = { confirmDiscardCut = false },
+            onConfirm = {
+                viewModel.clearCopiedExercises()
+                confirmDiscardCut = false
+            }
+        )
+    }
+
+    if (confirmBulkDelete && bulkSelectionActive) {
+        ConfirmDeleteDialog(
+            title = "DELETE EXERCISES",
+            text = "Delete ${selectedExercises.size} selected exercises and their sets?",
+            onDismiss = { confirmBulkDelete = false },
+            onConfirm = ::deleteSelectedExercises
+        )
+    }
+
     dayToRename?.let { day ->
         NameDialog(
             title = "RENAME DAY",
             initialValue = day.name,
             label = "DAY NAME",
-            onDismiss = ::closeRenameDayDialog,
+            onDismiss = { dayToRename = null },
             onConfirm = { name ->
                 viewModel.updateDayName(routineId, day.id, name)
-                closeRenameDayDialog()
+                dayToRename = null
             }
         )
     }
@@ -455,5 +476,3 @@ internal fun WorkoutDayScreen(
         )
     }
 }
-
-private const val MEDIA_AUTOPLAY_VISIBLE_FRACTION = 0.6f

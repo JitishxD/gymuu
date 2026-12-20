@@ -10,15 +10,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -73,7 +75,7 @@ internal fun RoutineRow(routine: Routine, onOpen: () -> Unit, onEdit: () -> Unit
 @Composable
 private fun DrawerAction(label: String, icon: ImageVector, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 48.dp).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(20.dp)
     ) {
@@ -93,38 +95,36 @@ internal fun AppNavigationDrawer(
     val appVersionName = remember(context) { getAppVersionName(context) }
 
     ModalDrawerSheet(drawerContainerColor = GymuuBlack, drawerContentColor = Color.White, modifier = Modifier.fillMaxHeight().widthIn(max = 320.dp)) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .padding(20.dp),
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().statusBarsPadding(),
+            contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(150.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AppIconBadge()
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 1.sp
-                    )
+            item {
+                Box(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AppIconBadge()
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            color = Color.White,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.sp
+                        )
+                    }
                 }
             }
-            DividerLine()
-            DrawerAction(label = "Manage routines", icon = Icons.Default.Edit, onClick = onManageRoutines)
-            DrawerAction(label = "Settings", icon = Icons.Default.Settings, onClick = onSettingsClick)
-            DividerLine()
-            SectionHeading("MY ROUTINES")
-            routines.forEach { routine ->
+            item { DividerLine() }
+            item { DrawerAction(label = "Manage routines", icon = Icons.Default.Edit, onClick = onManageRoutines) }
+            item { DrawerAction(label = "Settings", icon = Icons.Default.Settings, onClick = onSettingsClick) }
+            item { DividerLine() }
+            item { SectionHeading("MY ROUTINES") }
+            items(routines, key = { it.id }) { routine ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onRoutineClick(routine) }.padding(vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onRoutineClick(routine) }.heightIn(min = 48.dp).padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
@@ -132,25 +132,26 @@ internal fun AppNavigationDrawer(
                     Text(routine.name, color = Color.White, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = stringResource(R.string.drawer_credit),
-                    color = GymuuMuted,
-                    fontSize = 13.sp,
-                    textAlign = TextAlign.Center
-                )
-                appVersionName?.let { versionName ->
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
-                        text = stringResource(R.string.drawer_app_version, versionName),
+                        text = stringResource(R.string.drawer_credit),
                         color = GymuuMuted,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         textAlign = TextAlign.Center
                     )
+                    appVersionName?.let { versionName ->
+                        Text(
+                            text = stringResource(R.string.drawer_app_version, versionName),
+                            color = GymuuMuted,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }

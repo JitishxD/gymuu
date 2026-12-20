@@ -1,0 +1,85 @@
+package me.jitish.gymuu.ui
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.os.SystemClock
+import androidx.test.platform.app.InstrumentationRegistry
+import me.jitish.gymuu.ui.exercise.RestTimerAlarmStore
+import me.jitish.gymuu.ui.exercise.RestTimerCompleteReceiver
+import me.jitish.gymuu.ui.exercise.RestTimerNotifier
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.util.UUID
+
+class RestTimerAlarmStoreTest {
+    private val id = UUID.randomUUID().toString()
+    private val app = InstrumentationRegistry.getInstrumentation().targetContext
+    private val context = object : ContextWrapper(app) {
+        override fun getApplicationContext(): Context = this
+        override fun getSharedPreferences(name: String, mode: Int) = app.getSharedPreferences(id, mode)
+    }
+
+    @After fun cleanUp() {
+        app.deleteSharedPreferences(id)
+    }
+
+    @Test fun aQueuedAlarmCannotClaimANewerTimerAndOnlyOneCompletionWins() {
+        val replacement = RestTimerState(
+            "r", "d", id, "Press", 60, 60,
+            SystemClock.elapsedRealtime() + 60_000, System.currentTimeMillis() + 60_000,
+            setId = "new", bootCount = RestTimerAlarmStore.bootCount(context)
+        )
+        RestTimerAlarmStore.save(context, replacement)
+        assertNull(RestTimerAlarmStore.claim(context, id))
+        assertEquals(replacement, RestTimerAlarmStore.loadAll(context).single { it.routineExerciseId == id })
+
+        val due = replacement.copy(
+            endElapsedRealtimeMillis = SystemClock.elapsedRealtime(), endWallClockMillis = System.currentTimeMillis()
+        )
+        RestTimerAlarmStore.save(context, due)
+        assertEquals(due, RestTimerAlarmStore.claim(context, id))
+        assertNull(RestTimerAlarmStore.claim(context, id))
+    }
+
+    @Test fun rebootRearmsAnUnfinishedRestAndDropsStaleCompletions() {
+        val boot = RestTimerAlarmStore.bootCount(context)
+        val timer = RestTimerState(
+            "r", "d", id, "Press", 60, 60, 1, System.currentTimeMillis() + 60_000, setId = "s", bootCount = boot - 1
+        )
+        RestTimerAlarmStore.save(context, timer)
+        val notifier = RestTimerNotifier(context)
+        try {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                RestTimerCompleteReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+            }
+            val restored = RestTimerAlarmStore.loadAll(context).single()
+            assertEquals(boot, restored.bootCount)
+            assertTrue(restored.endElapsedRealtimeMillis > SystemClock.elapsedRealtime())
+            assertNull(RestTimerAlarmStore.claim(context, id))
+        } finally {
+            notifier.cancelScheduledTimer(id)
+            notifier.cancelRunningTimer(id)
+        }
+        RestTimerAlarmStore.save(context, timer.copy(endWallClockMillis = 1))
+        assertNull(RestTimerAlarmStore.claim(context, id))
+        assertFalse(context.getSharedPreferences(id, Context.MODE_PRIVATE).contains("timer_$id"))
+    }
+
+    @Test fun rejectsUnsupportedVersionsMissingSetIdsAndInvalidEntries() {
+        val prefs = context.getSharedPreferences("gymuu_rest_timer_alarms", Context.MODE_PRIVATE)
+        RestTimerAlarmStore.save(context, RestTimerState("r", "d", id, "Press", 60, 60, 1, 1, "s", 0))
+        val timer = requireNotNull(prefs.getString("timer_$id", null))
+        for (invalid in listOf("{", JSONObject(timer).put("version", 1), JSONObject(timer).put("setId", null))) {
+            prefs.edit().putString("timer_$id", invalid.toString()).apply()
+            assertTrue(RestTimerAlarmStore.loadAll(context).isEmpty())
+        }
+        prefs.edit().putInt("timer_$id", 1).apply()
+        assertNull(RestTimerAlarmStore.claim(context, id))
+    }
+}

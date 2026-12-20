@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,21 +36,8 @@ import me.jitish.gymuu.ui.theme.GymuuMuted
 
 @Composable
 internal fun CompactIconButton(modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit, content: @Composable () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(40.dp)) {
+    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(48.dp)) {
         content()
-    }
-}
-
-@Composable
-internal fun GymuuLogo() {
-    Box(
-        modifier = Modifier
-            .size(92.dp)
-            .clip(CircleShape)
-            .border(2.dp, Color.White, CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(Icons.Default.FitnessCenter, contentDescription = null, tint = Color.White, modifier = Modifier.size(42.dp))
     }
 }
 
@@ -80,7 +66,7 @@ internal fun GymuuFab(onClick: () -> Unit) {
         shape = CircleShape,
         containerColor = Color.White,
         contentColor = Color.Black,
-        modifier = Modifier.navigationBarsPadding().size(62.dp)
+        modifier = Modifier.navigationBarsPadding().size(58.dp)
     ) {
         Icon(Icons.Default.Add, contentDescription = "Add", modifier = Modifier.size(30.dp))
     }

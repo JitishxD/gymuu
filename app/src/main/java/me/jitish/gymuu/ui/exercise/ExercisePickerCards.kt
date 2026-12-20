@@ -23,10 +23,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,25 +46,18 @@ import me.jitish.gymuu.ui.theme.GymuuMuted
 internal fun ExerciseListCard(exercise: Exercise, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     SelectableCard(selected = selected, onClick = onClick, onLongClick = onLongClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ExerciseMediaPreview(
+            GifPreview(
                 url = exercise.gifUrl,
                 modifier = Modifier
                     .size(76.dp)
                     .clip(RoundedCornerShape(6.dp))
-                    .background(Color.White),
-                showVideoControls = false
+                    .background(Color.White)
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(exercise.name.toTitleCase(), color = Color.White, fontSize = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(remember(exercise.name) { exercise.name.toTitleCase() }, color = Color.White, fontSize = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("3 sets x 8-12 reps", color = GymuuMuted, fontSize = 15.sp)
             }
-            if (selected) {
-                Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(24.dp))
-                }
-            } else {
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = GymuuMuted, modifier = Modifier.size(34.dp))
-            }
+            SelectionIndicator(selected)
         }
     }
 }
@@ -84,17 +80,28 @@ internal fun CustomExerciseCard(exercise: CustomExercise, selected: Boolean, onC
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(exercise.name, color = Color.White, fontSize = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("${exercise.sets} sets x ${exercise.reps} reps", color = GymuuMuted, fontSize = 15.sp)
-            }
-            CompactIconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Edit", tint = Color.White, modifier = Modifier.size(22.dp)) }
-            CompactIconButton(onClick = onDelete) { Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", tint = GymuuDanger, modifier = Modifier.size(22.dp)) }
-            if (selected) {
-                Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Check, contentDescription = "Selected", tint = Color.Black, modifier = Modifier.size(24.dp))
+                Row {
+                    CompactIconButton(onClick = onEdit) {
+                        Icon(Icons.Default.Edit, contentDescription = "Edit ${exercise.name}", tint = Color.White, modifier = Modifier.size(22.dp))
+                    }
+                    CompactIconButton(onClick = onDelete) {
+                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete ${exercise.name}", tint = GymuuDanger, modifier = Modifier.size(22.dp))
+                    }
                 }
-            } else {
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = GymuuMuted, modifier = Modifier.size(34.dp))
             }
+            SelectionIndicator(selected)
         }
+    }
+}
+
+@Composable
+private fun SelectionIndicator(selected: Boolean) {
+    if (selected) {
+        Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Check, contentDescription = null, tint = Color.Black, modifier = Modifier.size(24.dp))
+        }
+    } else {
+        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = GymuuMuted, modifier = Modifier.size(34.dp))
     }
 }
 
@@ -104,7 +111,8 @@ private fun SelectableCard(selected: Boolean, onClick: () -> Unit, onLongClick: 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .semantics { this.selected = selected }
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = "Exercise details"),
         shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF2B2B2B) else GymuuCard),
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) Color.White else GymuuBorder)

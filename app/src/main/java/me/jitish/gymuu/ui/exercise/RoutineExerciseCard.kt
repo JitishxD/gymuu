@@ -12,7 +12,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -31,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,6 +42,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -54,9 +61,14 @@ import me.jitish.gymuu.ui.theme.GymuuCard
 import me.jitish.gymuu.ui.theme.GymuuDanger
 import me.jitish.gymuu.ui.theme.GymuuMuted
 
+internal val RestTimeInput = InputTransformation {
+    if (!TIME_INPUT_PATTERN.matches(asCharSequence())) revertAllChanges()
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RoutineExerciseCard(
+    stackedSets: Boolean,
     index: Int,
     routineId: String,
     dayId: String,
@@ -77,7 +89,6 @@ internal fun RoutineExerciseCard(
     restTimer: RestTimerState? = null,
     restCompletionLocked: Boolean = false,
     onRestCompletionBlocked: () -> Unit = {},
-    mediaResetKey: Any? = null,
     mediaActive: Boolean = false
 ) {
     val restActiveColor = Color(0xFF4CAF50)
@@ -85,7 +96,6 @@ internal fun RoutineExerciseCard(
     val displayedRest = restTimer?.let { formatRestCountdown(it.remainingSeconds) } ?: exercise.rest
     val mediaUrl = exercise.gifUrl?.takeIf { it.isNotBlank() }
     var fullscreenMediaUrl by remember(exercise.id, mediaUrl) { mutableStateOf<String?>(null) }
-    val cardMediaResetKey = mediaResetKey to (fullscreenMediaUrl != null)
 
     val selectionActive = selectionMode && selected
     Card(
@@ -112,36 +122,40 @@ internal fun RoutineExerciseCard(
                 onLongClick = onLongClick
             )
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+            Row(
+                modifier = Modifier.padding(start = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 if (selectionMode) {
                     Checkbox(
                         checked = selected,
                         onCheckedChange = onSelectedChange,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.semantics { contentDescription = "Select ${exercise.name}" },
                         colors = CheckboxDefaults.colors(checkedColor = Color.White, uncheckedColor = GymuuMuted, checkmarkColor = Color.Black)
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(36.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color.White),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(index.toString(), color = Color.Black, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(index.toString(), color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
                 Text(
                     text = exercise.name.uppercase(),
                     color = Color.White,
-                    fontSize = 21.sp,
-                    lineHeight = 28.sp,
-                    letterSpacing = 2.sp,
+                    fontSize = 17.sp,
+                    lineHeight = 23.sp,
+                    letterSpacing = 1.5.sp,
                     modifier = Modifier.weight(1f)
                 )
                 if (showActions) {
                     CompactIconButton(onClick = onInfoClick) {
-                        Icon(Icons.Default.Info, contentDescription = "Exercise info", tint = Color.White, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.Info, contentDescription = "Exercise info", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
             }
@@ -149,25 +163,28 @@ internal fun RoutineExerciseCard(
             if (showActions) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     CompactIconButton(enabled = canMoveUp, onClick = onMoveUp) {
-                        Icon(Icons.Default.ArrowUpward, contentDescription = "Move exercise up", tint = if (canMoveUp) Color.White else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.ArrowUpward, contentDescription = "Move exercise up", tint = if (canMoveUp) Color.White else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
                     }
                     CompactIconButton(enabled = canMoveDown, onClick = onMoveDown) {
-                        Icon(Icons.Default.ArrowDownward, contentDescription = "Move exercise down", tint = if (canMoveDown) Color.White else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.ArrowDownward, contentDescription = "Move exercise down", tint = if (canMoveDown) Color.White else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(20.dp))
                     }
                     CompactIconButton(onClick = onSwap) {
-                        Icon(Icons.Default.SwapHoriz, contentDescription = "Swap exercise", tint = Color.White, modifier = Modifier.size(22.dp))
+                        Icon(Icons.Default.SwapHoriz, contentDescription = "Swap exercise", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                     CompactIconButton(onClick = { viewModel.removeExercise(routineId, dayId, exercise.id) }) {
-                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete exercise", tint = GymuuDanger, modifier = Modifier.size(24.dp))
+                        Icon(Icons.Default.DeleteOutline, contentDescription = "Delete exercise", tint = GymuuDanger, modifier = Modifier.size(22.dp))
                     }
                 }
             }
 
             if (mediaUrl != null) {
                 val customMedia = exercise.source == ExerciseSource.CUSTOM
+                val ratio = if (customMedia) 1f else 1.76f
+                val previewWidth = LocalWindowInfo.current.containerDpSize.height * 0.5f * ratio
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 5.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (customMedia) GymuuBlack else Color.White)
                         .padding(if (customMedia) 10.dp else 6.dp),
@@ -176,17 +193,10 @@ internal fun RoutineExerciseCard(
                     ExerciseMediaPreview(
                         url = mediaUrl,
                         mimeType = exercise.mediaMimeType,
-                        modifier = if (customMedia) {
-                            Modifier
-                                .fillMaxWidth(0.78f)
-                                .aspectRatio(1f)
-                        } else {
-                            Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1.72f)
-                        },
-                        resetKey = cardMediaResetKey,
-                        playWhenActive = customMedia,
+                        modifier = Modifier
+                            .widthIn(max = previewWidth)
+                            .fillMaxWidth(if (customMedia) 0.78f else 1f)
+                            .aspectRatio(ratio),
                         mediaActive = mediaActive && fullscreenMediaUrl == null
                     )
                     if (showActions) {
@@ -194,7 +204,7 @@ internal fun RoutineExerciseCard(
                             onClick = { fullscreenMediaUrl = mediaUrl },
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(8.dp)
+                                .padding(4.dp)
                                 .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
                         ) {
                             Icon(Icons.Default.OpenInFull, contentDescription = "Open media fullscreen", tint = Color.White, modifier = Modifier.size(20.dp))
@@ -208,6 +218,7 @@ internal fun RoutineExerciseCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 5.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(if (isRestTimerRunning) restActiveColor.copy(alpha = 0.14f) else Color.Transparent)
                     .padding(
@@ -219,9 +230,9 @@ internal fun RoutineExerciseCard(
                     Icons.Default.Timer,
                     contentDescription = null,
                     tint = if (isRestTimerRunning) restActiveColor else GymuuMuted,
-                    modifier = Modifier.size(if (isRestTimerRunning) 24.dp else 18.dp)
+                    modifier = Modifier.size(if (isRestTimerRunning) 22.dp else 16.dp)
                 )
-                Text("REST:", color = if (isRestTimerRunning) restActiveColor else GymuuMuted, fontSize = if (isRestTimerRunning) 16.sp else 15.sp)
+                Text("REST:", color = if (isRestTimerRunning) restActiveColor else GymuuMuted, fontSize = if (isRestTimerRunning) 15.sp else 13.sp)
                 if (isRestTimerRunning) {
                     Text(
                         text = displayedRest,
@@ -233,57 +244,48 @@ internal fun RoutineExerciseCard(
                 } else {
                     InlineEditText(
                         value = displayedRest,
-                        onValueChange = { input ->
-                            if (TIME_INPUT_PATTERN.matches(input)) {
-                                viewModel.updateRest(routineId, dayId, exercise.id, input)
-                            }
-                        },
-                        width = 82.dp,
+                        onValueChange = { viewModel.updateRest(routineId, dayId, exercise.id, it) },
+                        inputTransformation = RestTimeInput,
+                        modifier = Modifier.width(92.dp).semantics { contentDescription = "Rest time" },
                         placeholder = "00:00",
-                        keyboardType = KeyboardType.Ascii,
-                        textColor = Color.White
+                        keyboardType = KeyboardType.Ascii
                     )
                 }
             }
 
             exercise.sets.forEach { set ->
-                SetRow(
-                    set = set,
-                    onCompleted = { completed ->
-                        if (restCompletionLocked && completed && !set.completed) {
-                            onRestCompletionBlocked()
-                            return@SetRow
-                        }
-                        viewModel.updateSet(routineId, dayId, exercise.id, set.id, completed = completed)
-                        if (completed && !set.completed) {
-                            viewModel.startRestTimer(routineId, dayId, exercise)
-                        } else {
-                            viewModel.cancelRestTimer(exercise.id)
-                        }
-                    },
-                    checkboxEnabled = !restCompletionLocked || set.completed,
-                    onBlockedCompletedClick = onRestCompletionBlocked,
-                    onReps = { viewModel.updateSet(routineId, dayId, exercise.id, set.id, reps = it) },
-                    onWeight = { viewModel.updateSet(routineId, dayId, exercise.id, set.id, weight = it) },
-                    onRemove = { viewModel.removeSet(routineId, dayId, exercise.id, set.id) }
-                )
+                key(set.id) {
+                    SetRow(
+                        set = set,
+                        stacked = stackedSets,
+                        onCompleted = { viewModel.updateSet(routineId, dayId, exercise.id, set.id, completed = it) },
+                        completionBlocked = restCompletionLocked && !set.completed,
+                        onBlockedCompletedClick = onRestCompletionBlocked,
+                        onReps = { viewModel.updateSet(routineId, dayId, exercise.id, set.id, reps = it) },
+                        onWeight = { viewModel.updateSet(routineId, dayId, exercise.id, set.id, weight = it) },
+                        onRemove = { viewModel.removeSet(routineId, dayId, exercise.id, set.id) }
+                    )
+                }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 CompactIconButton(onClick = { viewModel.addSet(routineId, dayId, exercise.id) }) {
-                    Icon(Icons.Default.AddCircleOutline, contentDescription = "Add set", tint = GymuuMuted, modifier = Modifier.size(22.dp))
+                    Icon(Icons.Default.AddCircleOutline, contentDescription = "Add set", tint = GymuuMuted, modifier = Modifier.size(20.dp))
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Icon(Icons.Default.NoteAlt, contentDescription = null, tint = GymuuMuted, modifier = Modifier.size(18.dp))
-                Text("NOTES", color = GymuuMuted, fontSize = 15.sp)
+                Text("NOTES", color = GymuuMuted, fontSize = 13.sp)
                 InlineEditText(
                     value = exercise.notes,
                     onValueChange = { viewModel.updateNotes(routineId, dayId, exercise.id, it) },
                     placeholder = "...",
-                    modifier = Modifier.weight(1f),
-                    width = null,
+                    modifier = Modifier.weight(1f).semantics { contentDescription = "Exercise notes" },
                     singleLine = false
                 )
             }
@@ -298,5 +300,3 @@ internal fun RoutineExerciseCard(
         )
     }
 }
-
-

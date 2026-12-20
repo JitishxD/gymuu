@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,12 +19,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import me.jitish.gymuu.data.exercise.Exercise
 import me.jitish.gymuu.data.routine.CustomExercise
+import me.jitish.gymuu.data.routine.ExerciseSource
 import me.jitish.gymuu.ui.AppUiState
 import me.jitish.gymuu.ui.AppViewModel
 import me.jitish.gymuu.ui.ExerciseCategory
@@ -34,12 +39,8 @@ import me.jitish.gymuu.ui.components.SearchBox
 import me.jitish.gymuu.ui.components.SectionHeading
 import me.jitish.gymuu.ui.components.TopTitleBar
 import me.jitish.gymuu.ui.navigation.Routes
+import me.jitish.gymuu.ui.pickerSelection
 import me.jitish.gymuu.ui.theme.GymuuBlack
-
-private sealed interface ExerciseDialogState {
-    data object Create : ExerciseDialogState
-    data class Edit(val exercise: CustomExercise) : ExerciseDialogState
-}
 
 @Composable
 internal fun SelectExerciseScreen(
@@ -50,7 +51,8 @@ internal fun SelectExerciseScreen(
     dayId: String,
     swapExerciseId: String?
 ) {
-    var dialogState by remember { mutableStateOf<ExerciseDialogState?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var infoExercise by remember { mutableStateOf<Exercise?>(null) }
     var customInfoExercise by remember { mutableStateOf<CustomExercise?>(null) }
     val listState = rememberLazyListState()
@@ -63,7 +65,10 @@ internal fun SelectExerciseScreen(
     BackHandler(onBack = goBack)
 
     val targetDay = state.day(routineId, dayId)
-    if (targetDay == null) {
+    val selection = remember(targetDay?.exercises, swapExerciseId) {
+        targetDay?.pickerSelection(swapExerciseId)
+    }
+    if (selection == null) {
         Scaffold(containerColor = GymuuBlack) { padding ->
             Column(
                 Modifier
@@ -73,54 +78,40 @@ internal fun SelectExerciseScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 TopTitleBar(title = "SELECT EXERCISE", onBack = goBack)
-                EmptyState("Workout day not found")
+                EmptyState(if (targetDay == null) "Workout day not found" else "Exercise not found")
             }
         }
         return
     }
 
-    val routineExerciseByLibraryId = remember(targetDay.exercises) {
-        targetDay.exercises.filter { !it.exerciseId.isNullOrBlank() }
-            .associateBy { it.exerciseId!! }
-    }
-    val swapTarget = remember(
-        targetDay.exercises,
-        swapExerciseId
-    ) { targetDay.exercises.firstOrNull { it.id == swapExerciseId } }
+    val selectedCategory by viewModel.selectedCategory.collectAsStateWithLifecycle()
+    val picker by viewModel.pickerState.collectAsStateWithLifecycle()
 
-    fun isSelected(libraryId: String) =
-        if (swapTarget != null) swapTarget.exerciseId == libraryId else libraryId in routineExerciseByLibraryId
-
-    fun toggle(libraryId: String, add: () -> Unit, swap: () -> Unit) {
+    fun toggle(selectedId: String?, add: () -> Unit, swap: (String) -> Unit) {
         when {
-            swapTarget != null -> swap()
-            isSelected(libraryId) -> routineExerciseByLibraryId[libraryId]?.let {
-                viewModel.removeExercise(
-                    routineId,
-                    dayId,
-                    it.id
-                )
-            }
-
+            swapExerciseId != null -> swap(swapExerciseId)
+            selectedId != null -> viewModel.removeExercise(routineId, dayId, selectedId)
             else -> add()
         }
     }
 
-    LaunchedEffect(state.searchQuery, state.selectedCategory) { listState.scrollToItem(0) }
+    LaunchedEffect(viewModel.searchQuery.text, selectedCategory) {
+        if (listState.canScrollBackward) listState.scrollToItem(0)
+    }
 
     Scaffold(
         containerColor = GymuuBlack,
         floatingActionButton = {
-            if (swapTarget == null) GymuuFab(onClick = {
-                dialogState = ExerciseDialogState.Create
-            })
+            if (swapExerciseId == null) GymuuFab(onClick = { creating = true })
         }
     ) { padding ->
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding(),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
@@ -131,15 +122,12 @@ internal fun SelectExerciseScreen(
         ) {
             item(key = "title") {
                 TopTitleBar(
-                    title = if (swapTarget != null) "SWAP EXERCISE" else "SELECT EXERCISE",
+                    title = if (swapExerciseId != null) "SWAP EXERCISE" else "SELECT EXERCISE",
                     onBack = goBack
                 )
             }
             item(key = "search") {
-                SearchBox(
-                    query = state.searchQuery,
-                    onQueryChange = viewModel::onSearchChange
-                )
+                SearchBox(viewModel.searchQuery)
             }
             item(key = "chips") {
                 FlowRow(
@@ -147,56 +135,58 @@ internal fun SelectExerciseScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    ExerciseCategory.entries.forEach { c ->
+                    ExerciseCategory.filters.forEach { c ->
                         CategoryChip(
                             label = c.label,
-                            selected = state.selectedCategory == c,
+                            selected = selectedCategory == c,
                             onClick = { viewModel.onCategorySelected(c) })
                     }
                 }
             }
 
-            if (state.pickerCustomExercises.isNotEmpty()) {
+            if (picker.customs.isNotEmpty()) {
                 item(key = "h_custom") { SectionHeading("CUSTOM") }
-                items(state.pickerCustomExercises, key = { "c_${it.id}" }) { custom ->
+                items(picker.customs, key = { "c_${it.id}" }) { custom ->
+                    val selectedId = selection[ExerciseSource.CUSTOM to custom.id]
                     CustomExerciseCard(
                         exercise = custom,
-                        selected = isSelected(custom.id),
+                        selected = selectedId != null,
                         onClick = {
                             toggle(
-                                custom.id,
+                                selectedId,
                                 add = { viewModel.addCustomExercise(routineId, dayId, custom) },
                                 swap = {
                                     viewModel.swapWithCustomExercise(
                                         routineId,
                                         dayId,
-                                        swapTarget!!.id,
+                                        it,
                                         custom
                                     )
                                 })
                         },
-                        onEdit = { dialogState = ExerciseDialogState.Edit(custom) },
+                        onEdit = { editingId = custom.id },
                         onDelete = { viewModel.deleteCustomExercise(custom.id) },
                         onLongClick = { customInfoExercise = custom }
                     )
                 }
             }
 
-            state.pickerSections.forEach { (category, exercises) ->
+            picker.sections.forEach { (category, exercises) ->
                 item(key = "h_${category.name}") { SectionHeading(category.label) }
                 items(exercises, key = { "b_${it.exerciseId}" }) { exercise ->
+                    val selectedId = selection[ExerciseSource.BUILT_IN to exercise.exerciseId]
                     ExerciseListCard(
                         exercise = exercise,
-                        selected = isSelected(exercise.exerciseId),
+                        selected = selectedId != null,
                         onClick = {
                             toggle(
-                                exercise.exerciseId,
+                                selectedId,
                                 add = { viewModel.addBuiltInExercise(routineId, dayId, exercise) },
                                 swap = {
                                     viewModel.swapWithBuiltInExercise(
                                         routineId,
                                         dayId,
-                                        swapTarget!!.id,
+                                        it,
                                         exercise
                                     )
                                 })
@@ -206,17 +196,25 @@ internal fun SelectExerciseScreen(
                 }
             }
 
-            if (state.pickerCustomExercises.isEmpty() && state.pickerSections.isEmpty() && state.exercises.isNotEmpty()) {
+            if (!picker.loading && picker.customs.isEmpty() && picker.sections.isEmpty()) {
                 item(key = "empty") { EmptyState("No exercises match your search") }
             }
         }
     }
 
-    dialogState?.let { d ->
+    val editing = editingId?.let { id -> state.customExercises.firstOrNull { it.id == id } }
+    if (creating || editing != null) {
+        fun dismissEditor() {
+            creating = false
+            editingId = null
+        }
         CreateExerciseDialog(
-            initial = (d as? ExerciseDialogState.Edit)?.exercise,
-            onDismiss = { dialogState = null },
-            onConfirm = { draft -> viewModel.upsertCustomExercise(draft); dialogState = null }
+            initial = editing,
+            onDismiss = ::dismissEditor,
+            onConfirm = { draft ->
+                viewModel.upsertCustomExercise(draft)
+                dismissEditor()
+            }
         )
     }
     infoExercise?.let { ExerciseInfoDialog(exercise = it, onDismiss = { infoExercise = null }) }

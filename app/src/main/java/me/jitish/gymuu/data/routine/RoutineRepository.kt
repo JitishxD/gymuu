@@ -1,16 +1,16 @@
 package me.jitish.gymuu.data.routine
 
 import android.content.Context
-import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import me.jitish.gymuu.data.exercise.Exercise
 import me.jitish.gymuu.data.media.ExerciseMediaStore
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
@@ -19,55 +19,74 @@ import java.util.UUID
  * In-memory source of truth. Edits update the flows immediately; disk writes are
  * debounced onto IO so typing in reps/weight/notes never blocks the main thread.
  */
-class RoutineRepository(context: Context, private val scope: CoroutineScope) {
-    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    private val persistence = RoutinePersistence(prefs, Gson(), ::newId)
+internal class RoutineRepository(context: Context, private val scope: CoroutineScope) {
+    private val persistence = RoutinePersistence(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), ::newId)
     private val mediaStore = ExerciseMediaStore(context)
-    private val backupArchive = RoutineBackupArchive(mediaStore)
-    private val initialState = persistence.loadState()
-
-    private val _routines = MutableStateFlow(initialState.routines)
-    val routines: StateFlow<List<Routine>> = _routines
-
-    private val _customExercises = MutableStateFlow(initialState.customExercises)
-    val customExercises: StateFlow<List<CustomExercise>> = _customExercises
-
+    private val backupArchive = RoutineBackupArchive(context.cacheDir, mediaStore)
+    private val _state = MutableStateFlow(PersistedDomainState(emptyList(), emptyList()))
+    val state = _state.asStateFlow()
+    val loadFailed = MutableStateFlow(false)
+    val saveFailed = MutableStateFlow(false)
+    private val writer = Any()
+    private var saved = state.value
     private var pendingSave: Job? = null
 
-    fun flush() {
-        pendingSave?.cancel()
-        pendingSave = null
-        persistNow()
+    // Load and commit on IO. No edit is accepted until a complete snapshot is available.
+    fun load() = synchronized(writer) {
+        if (state.value.routines.isNotEmpty()) return@synchronized
+        try {
+            val loaded = persistence.loadState()
+            saved = loaded
+            _state.value = loaded
+            loadFailed.value = false
+        } catch (_: IOException) {
+            loadFailed.value = true
+        } catch (_: RuntimeException) {
+            loadFailed.value = true
+        }
     }
 
-    @Synchronized
-    private fun persistNow() {
-        persistence.persistState(_routines.value, _customExercises.value)
-    }
+    fun flush() = scope.launch(Dispatchers.IO) { persistChanges() }
 
     private fun scheduleSave() {
         pendingSave?.cancel()
         pendingSave = scope.launch(Dispatchers.IO) {
             delay(SAVE_DEBOUNCE_MS)
-            persistNow()
+            persistChanges()
         }
     }
 
+    private fun persistChanges() = synchronized(writer) {
+        val snapshot = state.value
+        if (snapshot === saved || snapshot.routines.isEmpty()) return@synchronized
+        try {
+            persistence.persistState(persistence.exportBackup(snapshot.routines, snapshot.customExercises))
+            saved = snapshot
+            saveFailed.value = false
+        } catch (_: IOException) {
+            saveFailed.value = true
+        }
+    }
+
+    @Synchronized
     fun createRoutine(name: String) {
+        if (state.value.routines.isEmpty()) return
         val routine = Routine(
             newId(),
             name.trim().ifBlank { "New Routine" },
             listOf(WorkoutDay(newId(), "DAY 1"))
         )
-        setRoutines(_routines.value + routine)
+        setRoutines(state.value.routines + routine)
     }
 
     fun updateRoutineName(routineId: String, name: String) {
         updateRoutine(routineId) { it.copy(name = name.trim().ifBlank { it.name }) }
     }
 
+    @Synchronized
     fun deleteRoutine(routineId: String) {
-        setRoutines(_routines.value.filterNot { it.id == routineId }
+        if (state.value.routines.none { it.id == routineId }) return
+        setRoutines(state.value.routines.filterNot { it.id == routineId }
             .ifEmpty { persistence.defaultRoutines() })
     }
 
@@ -98,7 +117,7 @@ class RoutineRepository(context: Context, private val scope: CoroutineScope) {
             id = newId(),
             exerciseId = exercise.exerciseId,
             name = exercise.name,
-            gifUrl = exercise.gifUrl,
+            gifUrl = exercise.gifUrl.takeIf(String::isNotBlank),
             mediaMimeType = "image/gif",
             sets = defaultSets(3, "8-12", ::newId),
             rest = "2:00",
@@ -129,7 +148,8 @@ class RoutineRepository(context: Context, private val scope: CoroutineScope) {
     ) =
         updateExercise(routineId, dayId, routineExerciseId) {
             it.copy(
-                exerciseId = exercise.exerciseId, name = exercise.name, gifUrl = exercise.gifUrl,
+                exerciseId = exercise.exerciseId, name = exercise.name,
+                gifUrl = exercise.gifUrl.takeIf(String::isNotBlank),
                 mediaMimeType = "image/gif", source = ExerciseSource.BUILT_IN
             )
         }
@@ -158,39 +178,18 @@ class RoutineRepository(context: Context, private val scope: CoroutineScope) {
         ) { day -> day.copy(exercises = day.exercises.filterNot { it.id in ids }) }
     }
 
-    fun pasteExercisesToDay(
+    @Synchronized
+    internal fun pasteExercisesToDay(
         routineId: String,
         dayId: String,
-        exercises: List<RoutineExercise>,
+        clipboard: ExerciseClipboard,
         anchorExerciseId: String? = null,
         position: RoutineExercisePastePosition = RoutineExercisePastePosition.END
-    ) {
-        val copies = exercises.map { it.copyForPaste() }
-        if (copies.isEmpty()) return
-        updateDay(routineId, dayId) { day ->
-            day.copy(
-                exercises = day.exercises.toMutableList()
-                    .apply { addAll(day.insertIndexFor(anchorExerciseId, position), copies) })
-        }
-    }
-
-    fun restoreExercisesToDay(
-        routineId: String,
-        dayId: String,
-        exercises: List<IndexedValue<RoutineExercise>>
-    ): Int {
-        if (exercises.isEmpty()) return 0
-        var restored = 0
-        updateDay(routineId, dayId) { day ->
-            val existing = day.exercises.mapTo(HashSet()) { it.id }
-            val toRestore = exercises.filter { it.value.id !in existing }.sortedBy { it.index }
-            if (toRestore.isEmpty()) return@updateDay day
-            val list = day.exercises.toMutableList()
-            toRestore.forEach { list.add(it.index.coerceIn(0, list.size), it.value) }
-            restored = toRestore.size
-            day.copy(exercises = list)
-        }
-        return restored
+    ): Boolean {
+        val updated = clipboard.paste(state.value.routines, routineId, dayId, anchorExerciseId, position, ::newId)
+            ?: return false
+        setRoutines(updated)
+        return true
     }
 
     fun moveExercise(routineId: String, dayId: String, routineExerciseId: String, offset: Int) {
@@ -247,142 +246,113 @@ class RoutineRepository(context: Context, private val scope: CoroutineScope) {
     fun updateNotes(routineId: String, dayId: String, routineExerciseId: String, notes: String) =
         updateExercise(routineId, dayId, routineExerciseId) { it.copy(notes = notes) }
 
+    @Synchronized
     fun upsertCustomExercise(draft: CreateExerciseDraft) {
+        if (state.value.routines.isEmpty()) return
         val exercise = CustomExercise(
-            id = draft.id ?: newId(), name = draft.name.trim(), sets = draft.sets.coerceIn(1, 10),
+            id = draft.id?.takeIf(String::isNotBlank) ?: newId(), name = draft.name.trim(), sets = draft.sets.coerceIn(1, 10),
             reps = draft.reps.trim().ifBlank { "10" }, rest = normalizeRest(draft.rest),
             mediaUrl = draft.mediaUrl?.trim()?.takeIf { it.isNotBlank() },
             mediaMimeType = draft.mediaMimeType?.trim()?.takeIf { it.isNotBlank() }
         )
         if (exercise.name.isBlank()) return
 
-        val existing = _customExercises.value
-        val previous = draft.id?.let { id -> existing.firstOrNull { it.id == id } }
-        val updated =
-            if (previous == null) existing + exercise else existing.map { if (it.id == exercise.id) exercise else it }
-        val customs = persistence.sanitizeCustomExercises(updated)
-        val saved = customs.firstOrNull { it.id == exercise.id } ?: return
-
-        _customExercises.value = customs
-        if (previous != null) _routines.value = _routines.value.syncCustomExercise(previous, saved)
+        val existing = state.value.customExercises
+        val previous = draft.id?.takeIf(String::isNotBlank)?.let { id -> existing.firstOrNull { it.id == id } }
+        if (!draft.id.isNullOrBlank() && previous == null) return
+        if (previous == exercise) return
+        val customs = if (previous == null) existing + exercise else existing.map {
+            if (it.id == exercise.id) exercise else it
+        }
+        val routines = state.value.routines
+        val updated = if (previous == null) routines else routines.mapExercises {
+            it.syncCustomExercise(previous, exercise)
+        }
+        _state.value = PersistedDomainState(updated, customs)
         scheduleSave()
     }
 
+    @Synchronized
     fun deleteCustomExercise(exerciseId: String) {
-        _customExercises.value = _customExercises.value.filterNot { it.id == exerciseId }
+        val customs = state.value.customExercises.filterNot { it.id == exerciseId }
+        if (customs.size == state.value.customExercises.size) return
+        _state.value = state.value.copy(customExercises = customs)
         scheduleSave()
     }
 
     /** Keeps saved routines in sync when the bundled GIF URLs change between app updates. */
+    @Synchronized
     fun refreshBuiltInGifUrls(exercises: List<Exercise>) {
         if (exercises.isEmpty()) return
-        val urlById = exercises.associate { it.exerciseId to it.gifUrl }
-        var changed = false
-        val updated = _routines.value.map { r ->
-            r.copy(days = r.days.map { d ->
-                d.copy(exercises = d.exercises.map { ex ->
-                    val url = ex.exerciseId?.let(urlById::get)
-                    if (ex.source == ExerciseSource.BUILT_IN && url != null && url != ex.gifUrl) {
-                        changed = true; ex.copy(gifUrl = url)
-                    } else ex
-                })
-            })
-        }
-        if (changed) {
-            _routines.value = updated; scheduleSave()
-        }
+        val library by lazy(LazyThreadSafetyMode.NONE) { exercises.associateBy(Exercise::exerciseId) }
+        setRoutines(state.value.routines.mapExercises { row ->
+            if (row.source != ExerciseSource.BUILT_IN) return@mapExercises row
+            val url = library[row.exerciseId]?.gifUrl
+            if (url.isNullOrBlank() || url == row.gifUrl) row else row.copy(gifUrl = url)
+        })
     }
 
-    /** Writes a .gymuu archive: the state payload plus every custom-exercise media file. */
-    fun exportBackupTo(output: OutputStream): Result<Unit> = runCatching {
-        val customs = _customExercises.value
-        val media = customs.mapNotNull { exercise ->
-            exercise.mediaUrl?.takeIf { it.isNotBlank() }?.let { url ->
-                RoutineBackupArchive.MediaFile(url, exercise.mediaMimeType) { mediaStore.open(url) }
+    fun exportBackupTo(output: OutputStream) {
+        val (routines, customs) = state.value
+        check(routines.isNotEmpty())
+        backupArchive.write(output, persistence.exportBackup(routines, customs), mediaReferences(routines, customs))
+    }
+
+    fun importBackupFrom(input: InputStream, recover: Boolean = false): String {
+        val merged = backupArchive.read(input) { json, media ->
+            val imported = persistence.decode(json, media)
+            synchronized(writer) {
+                val current = state.value
+                check(if (recover) loadFailed.value && current.routines.isEmpty() else current.routines.isNotEmpty()) {
+                    "Workout storage changed. Please retry."
+                }
+                val result = persistence.mergeImportedState(
+                    imported, current.routines, current.customExercises, mediaStore::sameMedia
+                )
+                // Encode before taking the edit lock so typing can continue during a large import.
+                val jsonToSave = persistence.exportBackup(result.routines, result.customExercises)
+                synchronized(this) {
+                    check(state.value === current) { "Workouts changed during import. Please retry." }
+                    persistence.persistState(jsonToSave, preserveUnreadable = recover)
+                    _state.value = PersistedDomainState(result.routines, result.customExercises)
+                    saved = state.value
+                    loadFailed.value = false
+                    saveFailed.value = false
+                }
+                result
             }
-        }.distinctBy { it.reference }
-        backupArchive.write(output, persistence.exportBackup(_routines.value, customs), media)
-    }
-
-    /**
-     * Reads a .gymuu archive, merges it, and points every imported
-     * custom exercise at the copy of its media that now lives on this device.
-     */
-    fun importBackupFrom(input: InputStream): Result<String> = runCatching {
-        val contents = backupArchive.read(input)
-            ?: error("This file doesn't contain a valid Gymuu backup.")
-        val imported = persistence.parseBackup(contents.stateJson)
-            ?: error("This file doesn't contain a valid Gymuu backup.")
-        if (imported.routines.isEmpty()) error("The selected backup doesn't contain any routines.")
-
-        val merged = persistence.mergeImportedState(imported, _routines.value, _customExercises.value)
-        val customs = merged.customExercises.map { exercise ->
-            contents.mediaUrls[exercise.mediaUrl]?.let { exercise.copy(mediaUrl = it) } ?: exercise
         }
-        _routines.value = merged.routines.relinkCustomMedia(customs)
-        _customExercises.value = customs
-        flush()
 
-        val routines =
-            if (merged.routinesAdded == 1) "1 routine" else "${merged.routinesAdded} routines"
-        val importedCustoms =
-            if (merged.customExercisesAdded == 1) "1 new custom exercise" else "${merged.customExercisesAdded} new custom exercises"
-        "Imported $routines and $importedCustoms. Your existing routines were kept."
-    }
-
-    /** Imported media moved into app storage, so routine rows must point at the copies too. */
-    private fun List<Routine>.relinkCustomMedia(customs: List<CustomExercise>): List<Routine> {
-        val byId = customs.associateBy { it.id }
-        return map { routine ->
-            routine.copy(days = routine.days.map { day ->
-                day.copy(exercises = day.exercises.map { exercise ->
-                    val custom = exercise.exerciseId?.let(byId::get)
-                    if (exercise.source == ExerciseSource.CUSTOM && custom != null &&
-                        (custom.mediaUrl != exercise.gifUrl ||
-                                custom.mediaMimeType != exercise.mediaMimeType)
-                    ) {
-                        exercise.copy(gifUrl = custom.mediaUrl, mediaMimeType = custom.mediaMimeType)
-                    } else {
-                        exercise
-                    }
-                })
-            })
-        }
+        val routines = if (merged.routinesAdded == 1) "1 routine" else "${merged.routinesAdded} routines"
+        val customs = if (merged.customExercisesAdded == 1) "1 new custom exercise"
+            else "${merged.customExercisesAdded} new custom exercises"
+        return if (recover) "Restored $routines and $customs. An unreadable copy was retained locally."
+            else "Imported $routines and $customs. Your existing routines were kept."
     }
 
     private fun addExerciseToDay(routineId: String, dayId: String, exercise: RoutineExercise) =
         updateDay(routineId, dayId) { it.copy(exercises = it.exercises + exercise) }
 
-    private fun RoutineExercise.copyForPaste() = copy(
-        id = newId(),
-        sets = sets.mapIndexed { i, s -> s.copy(id = newId(), setNo = i + 1, completed = false) }
-    )
+    private inline fun List<Routine>.mapExercises(transform: (RoutineExercise) -> RoutineExercise) =
+        mapChanged { routine ->
+            val days = routine.days.mapChanged { day ->
+                val rows = day.exercises.mapChanged(transform)
+                if (rows === day.exercises) day else day.copy(exercises = rows)
+            }
+            if (days === routine.days) routine else routine.copy(days = days)
+        }
 
-    private fun WorkoutDay.insertIndexFor(
-        anchorId: String?,
-        position: RoutineExercisePastePosition
-    ): Int {
-        if (position == RoutineExercisePastePosition.END || anchorId.isNullOrBlank()) return exercises.size
-        val anchor = exercises.indexOfFirst { it.id == anchorId }
-        if (anchor == -1) return exercises.size
-        return (if (position == RoutineExercisePastePosition.BEFORE) anchor else anchor + 1).coerceIn(
-            0,
-            exercises.size
-        )
-    }
-
-    private fun List<Routine>.syncCustomExercise(
-        previous: CustomExercise,
-        updated: CustomExercise
-    ) = map { r ->
-        r.copy(days = r.days.map { d ->
-            d.copy(exercises = d.exercises.map {
-                it.syncCustomExercise(
-                    previous,
-                    updated
-                )
-            })
-        })
+    // Keep unchanged branches of a routine snapshot, especially on the startup GIF refresh.
+    private inline fun <T> List<T>.mapChanged(transform: (T) -> T): List<T> {
+        var result: MutableList<T>? = null
+        for (index in indices) {
+            val item = this[index]
+            val next = transform(item)
+            if (next === item) continue
+            if (result == null) result = toMutableList()
+            result[index] = next
+        }
+        return result ?: this
     }
 
     private fun RoutineExercise.syncCustomExercise(
@@ -428,12 +398,13 @@ class RoutineRepository(context: Context, private val scope: CoroutineScope) {
     private fun updateDay(routineId: String, dayId: String, transform: (WorkoutDay) -> WorkoutDay) =
         updateRoutine(routineId) { r -> r.copy(days = r.days.map { if (it.id == dayId) transform(it) else it }) }
 
+    @Synchronized
     private fun updateRoutine(routineId: String, transform: (Routine) -> Routine) =
-        setRoutines(_routines.value.map { if (it.id == routineId) transform(it) else it })
+        setRoutines(state.value.routines.map { if (it.id == routineId) transform(it) else it })
 
     private fun setRoutines(routines: List<Routine>) {
-        if (routines == _routines.value) return
-        _routines.value = routines
+        if (routines == state.value.routines) return
+        _state.value = state.value.copy(routines = routines)
         scheduleSave()
     }
 

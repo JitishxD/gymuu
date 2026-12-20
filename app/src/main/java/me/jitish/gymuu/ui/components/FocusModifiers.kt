@@ -18,33 +18,21 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun Modifier.clearFocusOnKeyboardDismiss(): Modifier {
-    val focusManager = LocalFocusManager.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val isImeVisible = WindowInsets.isImeVisible
-    var isFocused by remember { mutableStateOf(false) }
-    var wasImeVisible by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    if (focused) {
+        val focusManager = LocalFocusManager.current
+        val keyboard = LocalSoftwareKeyboardController.current
+        val visible = WindowInsets.isImeVisible
+        var shown by remember { mutableStateOf(false) }
 
-    BackHandler(enabled = isFocused) {
-        focusManager.clearFocus(force = true)
-        keyboardController?.hide()
-        wasImeVisible = false
-    }
-
-    LaunchedEffect(isFocused, isImeVisible) {
-        when {
-            isImeVisible -> wasImeVisible = true
-            isFocused && wasImeVisible -> {
-                focusManager.clearFocus(force = true)
-                wasImeVisible = false
-            }
-            !isFocused -> wasImeVisible = false
+        BackHandler {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        }
+        LaunchedEffect(visible) {
+            if (visible) shown = true
+            else if (shown) focusManager.clearFocus(force = true)
         }
     }
-
-    return onFocusChanged { focusState ->
-        isFocused = focusState.isFocused
-        if (!focusState.isFocused) {
-            wasImeVisible = false
-        }
-    }
+    return onFocusChanged { focused = it.isFocused }
 }

@@ -7,28 +7,29 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import me.jitish.gymuu.data.settings.AppSettingsRepository
 import me.jitish.gymuu.data.settings.VibrationIntensity
 import me.jitish.gymuu.data.settings.VibrationPattern
 import me.jitish.gymuu.data.settings.VibrationRepeatOptions
 
-private const val MAX_REST_SECONDS = 5999 // 99:59
+internal const val MAX_REST_SECONDS = 5999 // 99:59
 private const val REPEAT_GAP_MILLIS = 300L
-private val REST_REGEX = Regex("""^(\d*):(\d{0,2})$""")
 
-internal val TIME_INPUT_PATTERN = Regex("""^\d{0,4}(:\d{0,2})?$""")
+internal val TIME_INPUT_PATTERN = Regex("""^(\d{0,4})(?::(\d{0,2}))?$""")
 
 /** Returns 0 for "no rest" (blank, 0, 0:00); never invents a default. */
 internal fun parseRestTimeToSeconds(restValue: String): Int {
-    val value = restValue.trim()
-    if (value.isEmpty()) return 0
-    REST_REGEX.matchEntire(value)?.let { m ->
-        val minutes = m.groupValues[1].ifEmpty { "0" }.toInt()
-        val seconds = m.groupValues[2].ifEmpty { "0" }.toInt()
-        return (minutes * 60 + seconds).coerceIn(0, MAX_REST_SECONDS)
-    }
-    return value.toIntOrNull()?.let { (it * 60).coerceIn(0, MAX_REST_SECONDS) } ?: 0
+    val match = TIME_INPUT_PATTERN.matchEntire(restValue.trim()) ?: return 0
+    val minutes = match.groupValues[1].toIntOrNull() ?: 0
+    val seconds = match.groupValues[2].toIntOrNull() ?: 0
+    return (minutes * 60 + seconds).coerceAtMost(MAX_REST_SECONDS)
 }
+
+internal fun remainingSeconds(remainingMs: Long): Int =
+    ((remainingMs.coerceAtLeast(0L) + 999L) / 1_000L).toInt()
+
+/** Recalculate from the deadline after every wakeup so a late tick never accumulates drift. */
+internal fun nextTickDelay(remainingMs: Long): Long =
+    if (remainingMs <= 0L) 1L else (remainingMs - 1L) % 1_000L + 1L
 
 internal fun formatRestCountdown(totalSeconds: Int): String {
     val safe = totalSeconds.coerceAtLeast(0)
@@ -37,22 +38,17 @@ internal fun formatRestCountdown(totalSeconds: Int): String {
 
 internal fun triggerRestCompleteVibration(
     context: Context,
-    previewIntensity: VibrationIntensity? = null,
-    previewPattern: VibrationPattern? = null,
-    previewRepeatCount: Int? = null,
-    allowUntilConfirmed: Boolean = false
+    intensity: VibrationIntensity,
+    pattern: VibrationPattern,
+    repeatCount: Int,
+    untilCancelled: Boolean = false
 ) {
-    val settings = AppSettingsRepository(context)
-    val intensity = previewIntensity ?: settings.loadVibrationIntensity()
     if (!intensity.enabled) return
-    val pattern = previewPattern ?: settings.loadVibrationPattern()
-    val repeatCount = previewRepeatCount ?: settings.loadVibrationRepeatCount()
-    val untilCancelled = allowUntilConfirmed && settings.loadVibrateUntilConfirmed()
 
     val vibrator = vibrator(context) ?: return
     if (!vibrator.hasVibrator()) return
 
-    val timings = patternTimings(pattern, if (untilCancelled) 1 else repeatCount)
+    val timings = patternTimings(pattern, repeatCount, untilCancelled)
     val repeatIndex = if (untilCancelled) 0 else -1
     val effect = if (vibrator.hasAmplitudeControl()) {
         val amplitudes = IntArray(timings.size) { if (it % 2 == 1) intensity.amplitude else 0 }
@@ -88,20 +84,17 @@ private fun vibrator(context: Context): Vibrator? =
         context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 
-private fun patternTimings(pattern: VibrationPattern, repeatCount: Int): LongArray {
+internal fun patternTimings(pattern: VibrationPattern, repeatCount: Int, untilCancelled: Boolean): LongArray {
     val base = when (pattern) {
         VibrationPattern.SHORT -> longArrayOf(0, 350)
         VibrationPattern.LONG -> longArrayOf(0, 1_000)
         VibrationPattern.DOUBLE -> longArrayOf(0, 250, 130, 250)
         VibrationPattern.TRIPLE -> longArrayOf(0, 260, 140, 260, 140, 360)
     }
+    if (untilCancelled) return base + REPEAT_GAP_MILLIS
     val count = VibrationRepeatOptions.sanitize(repeatCount)
     if (count == 1) return base
-    return buildList {
-        repeat(count) { i ->
-            if (i == 0) addAll(base.toList()) else {
-                add(REPEAT_GAP_MILLIS); addAll(base.drop(1))
-            }
-        }
-    }.toLongArray()
+    return LongArray(base.size * count) { index ->
+        if (index > 0 && index % base.size == 0) REPEAT_GAP_MILLIS else base[index % base.size]
+    }
 }

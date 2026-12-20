@@ -13,7 +13,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Platform" />
   <img src="https://img.shields.io/badge/Min_SDK-26_(Oreo)-blue" alt="Min SDK" />
-  <img src="https://img.shields.io/badge/Kotlin-2.3.21-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Kotlin-2.5.0-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin" />
   <img src="https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?logo=jetpackcompose&logoColor=white" alt="Compose" />
   <img src="https://img.shields.io/badge/License-Unlicensed-lightgrey" alt="License" />
 </p>
@@ -48,18 +48,20 @@
 ### Workout Tracking
 - **Sets, reps, and weight** - track each set with editable reps and weight fields.
 - **Set completion** - check off completed sets as you train.
-- **Rest timer** - completing a set can start a rest countdown, with vibration feedback when the timer finishes.
+- **Rest timer** - completing a set can start a rest countdown. Gymuu restores pending timers after reboot. Android may delay alerts when exact alarms or notifications are restricted.
 - **Notes** - store per-exercise notes for cues, setup details, or reminders.
 - **Exercise ordering** - move exercises up or down, delete individual exercises, or swap them for another exercise.
 - **Bulk actions** - select multiple exercises to copy, cut, paste, or delete across workout days.
+  A cut keeps the original rows saved until you paste. Moving keeps completed sets. Copying gives you fresh, unchecked sets.
 
 ### Exercise Library
-- **1,300+ built-in exercises** - exercise metadata is loaded from a bundled JSON asset and parsed once at startup.
+- **1,500 built-in exercises** - after the workout screen opens, Gymuu reads the bundled JSON and prepares search results in the background.
 - **Search** - find exercises by name, body part, equipment, target muscle, or secondary muscle.
 - **Category filters** - browse All, Custom, Chest, Back, Legs/Glutes, Biceps, Triceps, Shoulders, and Core.
 - **Exercise details** - view body parts, equipment, target muscles, secondary muscles, and instructions for built-in exercises.
 - **Custom exercises** - create, edit, and delete your own exercises with name, set count, reps, and rest defaults.
-- **Add or swap** - add exercises to a workout day or swap an existing routine exercise from the same picker.
+- **Add or swap** - tap the floating white + in the workout to add exercises. A row's swap action opens the same picker.
+- **Local media** - choose an image, GIF or video using Photos or a compatible file manager. Gymuu keeps a private copy when you confirm.
 
 <table align="center">
   <tr>
@@ -72,7 +74,7 @@ Category filters are applied to the bundled exercise JSON like this:
 
 | Selected category | Exercise JSON match |
 |---|---|
-| **All** | No category filter; shows all built-in exercises that match the search text. |
+| **All** | Shows every matching built-in exercise, with unmatched categories grouped under Other. |
 | **Custom** | Shows local custom exercises only; custom search matches the custom exercise name. |
 | **Chest** | `bodyParts` contains `chest`, or `targetMuscles` contains `pectorals`, or `secondaryMuscles` contains `chest`. |
 | **Back** | `bodyParts` contains `back`, or `targetMuscles` contains `lats`, `upper back`, or `spine`. |
@@ -87,7 +89,11 @@ Category filters are applied to the bundled exercise JSON like this:
 - **Offline-first workout data** - routines and custom exercises are stored locally with SharedPreferences.
 - **Bundled exercise metadata** - the core exercise library ships with the app; only remote GIF previews need network access.
 - **Versioned backups** - export all routines, custom exercises and their media as a single `.gymuu` archive.
+- **File managers** - in Manage routines, tap Import and select a compatible file manager such as ZArchiver. You can also open a `.gymuu` file or share it to Gymuu and confirm the import. If another app opens it as a ZIP, use Share or Import instead. Android controls which installed apps appear and where exports can be saved.
 - **Merge imports** - imported routines are added alongside existing routines, while duplicate custom exercises are deduplicated by content signature.
+- **Backup format** - import a complete `.gymuu` archive with all referenced local attachments. Plain JSON imports are unsupported.
+- **Recovery** - if Gymuu cannot read saved workouts, check your storage and app version first. Restore backup replaces the unreadable workouts only after confirmation and a successful save. The original data stays in private storage and cannot be edited in the app.
+- **Backup limits** - up to 4,096 attachments, 64 MiB per file, 512 MiB of media in total, 8 MiB of workout JSON and 1 MiB of manifest JSON. Make sure there is room for both a temporary archive and the restored media.
 
 <p align="center">
   <img src="./docs/images/img6.png" width="220" alt="RoutineImage" />
@@ -103,7 +109,7 @@ Category filters are applied to the bundled exercise JSON like this:
 | **SharedPreferences storage** | Keeps the app lightweight with no database dependency; `PersistedAppState` provides a versioned JSON format. |
 | **Bundled exercise JSON** | The exercise library is available without a live API and is cached in memory after startup parsing. |
 | **Coil for GIF previews** | Provides animated GIF rendering and a shared 256 MB disk cache for remote exercise demos. |
-| **0.9x density scaling** | `APP_SCALE` in `MainActivity` slightly shrinks the UI so workout controls fit more comfortably on screen. |
+| **Adaptive layout** | Workout controls wrap on narrow screens and respect the device's display and font sizes. |
 | **Portable backups** | A `.gymuu` archive carries the routine state and the picked media, so an import keeps working on another device. |
 
 ---
@@ -150,7 +156,7 @@ Configure signing in Android Studio or in `app/build.gradle.kts` before producin
 
 | Screen | Description |
 |---|---|
-| **Routine Launch** | Loading screen that opens the first available routine day. |
+| **Routine Launch** | Opens the last saved workout day when available, falling back to the first routine day. |
 | **Routine List** | Manage routines, create new routines, and export/import `.gymuu` backups. |
 | **Workout Day** | Main workout view with day paging, routine drawer navigation, exercise cards, set tracking, rest timer, notes, and bulk actions. |
 | **Select Exercise** | Browse, search, filter, add, swap, and manage custom exercises. |

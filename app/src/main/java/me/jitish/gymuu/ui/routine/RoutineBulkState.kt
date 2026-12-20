@@ -10,23 +10,14 @@ internal data class PasteAnchor(
     val exerciseName: String
 )
 
-internal data class PendingExerciseCut(
-    val routineId: String,
-    val dayId: String,
-    val exercises: List<IndexedValue<RoutineExercise>>
-)
-
-internal fun selectedRoutineExercises(day: WorkoutDay?, selectedExerciseIds: Collection<String>): List<RoutineExercise> {
-    val selectedIds = selectedExerciseIds.toSet()
+internal fun selectedRoutineExercises(day: WorkoutDay?, selectedIds: Set<String>): List<RoutineExercise> {
+    if (selectedIds.isEmpty()) return emptyList()
     return day?.exercises.orEmpty().filter { it.id in selectedIds }
 }
 
 internal fun updatedExerciseSelection(current: List<String>, exerciseId: String, selected: Boolean): List<String> {
-    return if (selected) {
-        (current + exerciseId).distinct()
-    } else {
-        current - exerciseId
-    }
+    if (selected == (exerciseId in current)) return current
+    return if (selected) current + exerciseId else current - exerciseId
 }
 
 internal fun selectAllOrClearExerciseIds(day: WorkoutDay, selectedCount: Int): List<String> {

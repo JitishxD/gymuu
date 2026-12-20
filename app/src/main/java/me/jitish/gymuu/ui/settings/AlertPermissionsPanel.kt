@@ -1,9 +1,11 @@
 package me.jitish.gymuu.ui.settings
 
 import android.app.AlarmManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import me.jitish.gymuu.ui.exercise.RestTimerNotifier
 import me.jitish.gymuu.ui.theme.GymuuBorder
 import me.jitish.gymuu.ui.theme.GymuuCard
 import me.jitish.gymuu.ui.theme.GymuuMuted
@@ -43,10 +46,23 @@ internal fun AlertPermissionsPanel() {
     LifecycleResumeEffect(Unit) {
         exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
                 context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
-        notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        notificationsAllowed = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+            !RestTimerNotifier.completionChannelBlocked(context)
         onPauseOrDispose { }
     }
     if (exactAllowed && notificationsAllowed) return
+
+    fun openSettings(intent: Intent) {
+        try {
+            context.startActivity(intent)
+            return
+        } catch (_: ActivityNotFoundException) {
+            // Some devices have no settings panel for this permission.
+        } catch (_: SecurityException) {
+            // The device owner may restrict access to the panel.
+        }
+        Toast.makeText(context, "Open Gymuu permissions in system settings.", Toast.LENGTH_LONG).show()
+    }
 
     Column(
         modifier = Modifier
@@ -65,7 +81,7 @@ internal fun AlertPermissionsPanel() {
                 fontSize = 14.sp
             )
             PanelButton("ENABLE NOTIFICATIONS") {
-                context.startActivity(
+                openSettings(
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(
                         Settings.EXTRA_APP_PACKAGE,
                         context.packageName
@@ -80,14 +96,12 @@ internal fun AlertPermissionsPanel() {
                 fontSize = 14.sp
             )
             PanelButton("ALLOW EXACT ALARMS") {
-                runCatching {
-                    context.startActivity(
-                        Intent(
-                            Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                            "package:${context.packageName}".toUri()
-                        )
+                openSettings(
+                    Intent(
+                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        "package:${context.packageName}".toUri()
                     )
-                }
+                )
             }
         }
     }

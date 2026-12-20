@@ -12,9 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.core.content.ContextCompat
 import me.jitish.gymuu.ui.AppViewModel
 import me.jitish.gymuu.ui.exercise.RestTimerNotifier
@@ -33,20 +30,14 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
         super.onCreate(savedInstanceState)
-        handleRestCompleteIntent(intent)
-        if (savedInstanceState == null) requestNotificationPermissionIfNeeded()
+        if (savedInstanceState == null) {
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) handleIntent(intent)
+            if (viewModel.pendingBackup == null) requestNotificationPermissionIfNeeded()
+        }
 
         setContent {
             GymuuTheme {
-                val base = LocalDensity.current
-                CompositionLocalProvider(
-                    LocalDensity provides Density(
-                        base.density * APP_SCALE,
-                        base.fontScale * APP_SCALE
-                    )
-                ) {
-                    GymuuApp(viewModel = viewModel)
-                }
+                GymuuApp(viewModel = viewModel)
             }
         }
     }
@@ -54,11 +45,17 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleRestCompleteIntent(intent)
+        handleIntent(intent)
     }
 
-    private fun handleRestCompleteIntent(intent: Intent?) {
-        if (intent?.action != RestTimerNotifier.ACTION_OPEN_REST_COMPLETE) return
+    override fun onStop() {
+        viewModel.flushWorkouts()
+        super.onStop()
+    }
+
+    private fun handleIntent(intent: Intent) {
+        intent.incomingBackup()?.let { viewModel.pendingBackup = it }
+        if (intent.action != RestTimerNotifier.ACTION_OPEN_REST_COMPLETE) return
         val id = intent.getStringExtra(RestTimerNotifier.EXTRA_ROUTINE_EXERCISE_ID)
             ?.takeIf { it.isNotBlank() } ?: return
         RestTimerNotifier(this).cancelRestCompleteAlert(id)
@@ -72,9 +69,5 @@ class MainActivity : ComponentActivity() {
             ) == PackageManager.PERMISSION_GRANTED
         ) return
         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-
-    private companion object {
-        const val APP_SCALE = 0.9f
     }
 }

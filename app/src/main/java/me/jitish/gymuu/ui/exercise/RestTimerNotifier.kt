@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
@@ -63,17 +64,12 @@ internal class RestTimerNotifier(context: Context) {
             .setShowWhen(false)
             .setTimeoutAfter(remainingMs)
             .build()
-        notificationManager.notify(
-            runningTag(timer.routineExerciseId),
-            REST_NOTIFICATION_ID,
-            notification
-        )
+        post(runningTag(timer.routineExerciseId), notification)
     }
 
     fun showTimerComplete(timer: RestTimerState, requiresAcknowledgement: Boolean): Boolean {
-        if (!canPostNotifications()) return false
+        if (!canPostNotifications() || completionChannelBlocked(appContext)) return false
         val id = timer.routineExerciseId
-        cancelRunningTimer(id)
 
         val label = appContext.getString(R.string.notification_rest_complete_label)
         val hint = appContext.getString(
@@ -88,7 +84,7 @@ internal class RestTimerNotifier(context: Context) {
             setTextViewText(R.id.notification_rest_hint, hint)
             setViewVisibility(R.id.notification_rest_hint, View.VISIBLE)
         }
-        val dismiss = receiverIntent(ACTION_DISMISS_ALERT, id, DISMISS_BASE)
+        val dismiss = receiverIntent(ACTION_DISMISS_ALERT, id)
         val builder = NotificationCompat.Builder(appContext, COMPLETE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_rest_timer)
             .setContentTitle(label)
@@ -109,8 +105,15 @@ internal class RestTimerNotifier(context: Context) {
                 dismiss
             )
         }
-        notificationManager.notify(completeTag(id), REST_NOTIFICATION_ID, builder.build())
-        return true
+        return post(completeTag(id), builder.build())
+    }
+
+    private fun post(tag: String, notification: Notification): Boolean = try {
+        notificationManager.notify(tag, REST_NOTIFICATION_ID, notification)
+        true
+    } catch (_: SecurityException) {
+        // Permission was revoked between the check and notify. Never start an endless buzz.
+        false
     }
 
     fun cancelRunningTimer(id: String) =
@@ -118,19 +121,16 @@ internal class RestTimerNotifier(context: Context) {
 
     fun cancelTimerComplete(id: String) =
         notificationManager.cancel(completeTag(id), REST_NOTIFICATION_ID)
-    fun cancelTimerNotifications(id: String) {
-        cancelRunningTimer(id); cancelTimerComplete(id)
-    }
 
     fun cancelRestCompleteAlert(id: String) {
-        cancelTimerComplete(id); cancelRestCompleteVibration(appContext)
+        cancelTimerComplete(id)
+        cancelRestCompleteVibration(appContext)
     }
 
     fun cancelRestCompleteVibration() = cancelRestCompleteVibration(appContext)
 
     fun scheduleTimerComplete(timer: RestTimerState) {
-        RestTimerAlarmStore.save(appContext, timer)
-        val pi = receiverIntent(ACTION_TIMER_COMPLETE, timer.routineExerciseId, ALARM_BASE)
+        val pi = receiverIntent(ACTION_TIMER_COMPLETE, timer.routineExerciseId)
         val exact =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
         if (exact) {
@@ -154,11 +154,8 @@ internal class RestTimerNotifier(context: Context) {
 
     /** Cancels the alarm and forgets the timer. */
     fun cancelScheduledTimer(id: String) {
-        val intent = Intent(appContext, RestTimerCompleteReceiver::class.java).setAction(
-            ACTION_TIMER_COMPLETE
-        )
         PendingIntent.getBroadcast(
-            appContext, requestCode(ALARM_BASE, id), intent,
+            appContext, 0, broadcastIntent(ACTION_TIMER_COMPLETE, id),
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
         )?.let(alarmManager::cancel)
         RestTimerAlarmStore.remove(appContext, id)
@@ -166,7 +163,6 @@ internal class RestTimerNotifier(context: Context) {
 
     private fun ensureChannels() {
         if (channelsCreated) return
-        LEGACY_CHANNEL_IDS.forEach(notificationManager::deleteNotificationChannel)
         val running = NotificationChannel(
             RUNNING_CHANNEL_ID,
             appContext.getString(R.string.channel_running_name),
@@ -193,23 +189,29 @@ internal class RestTimerNotifier(context: Context) {
         val intent = Intent(appContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
             if (id != null) {
-                action = ACTION_OPEN_REST_COMPLETE; putExtra(EXTRA_ROUTINE_EXERCISE_ID, id)
+                action = ACTION_OPEN_REST_COMPLETE
+                data = timerUri(id)
+                putExtra(EXTRA_ROUTINE_EXERCISE_ID, id)
             }
         }
-        val code = if (id == null) OPEN_APP_REQUEST_CODE else requestCode(OPEN_BASE, id)
         return PendingIntent.getActivity(
             appContext,
-            code,
+            0,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
 
-    private fun receiverIntent(action: String, id: String, base: Int): PendingIntent {
-        val intent = Intent(appContext, RestTimerCompleteReceiver::class.java)
-            .setAction(action).putExtra(EXTRA_ROUTINE_EXERCISE_ID, id)
+    // PendingIntent identity includes the URI and action, but ignores extras.
+    private fun timerUri(id: String) = Uri.fromParts("gymuu", id, null)
+
+    private fun broadcastIntent(action: String, id: String) =
+        Intent(appContext, RestTimerCompleteReceiver::class.java)
+            .setAction(action).setData(timerUri(id)).putExtra(EXTRA_ROUTINE_EXERCISE_ID, id)
+
+    private fun receiverIntent(action: String, id: String): PendingIntent {
         return PendingIntent.getBroadcast(
-            appContext, requestCode(base, id), intent,
+            appContext, 0, broadcastIntent(action, id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
@@ -228,9 +230,6 @@ internal class RestTimerNotifier(context: Context) {
     private fun runningTag(id: String) = "rest_running:$id"
     private fun completeTag(id: String) = "rest_complete:$id"
 
-    private fun offset(id: String) = (id.hashCode() and Int.MAX_VALUE) % RANGE
-    private fun requestCode(base: Int, id: String) = base + offset(id)
-
     companion object {
         const val EXTRA_ROUTINE_EXERCISE_ID = "me.jitish.gymuu.extra.ROUTINE_EXERCISE_ID"
         const val ACTION_TIMER_COMPLETE = "me.jitish.gymuu.action.REST_TIMER_COMPLETE"
@@ -239,14 +238,12 @@ internal class RestTimerNotifier(context: Context) {
 
         private const val RUNNING_CHANNEL_ID = "rest_timer_running_v2"
         private const val COMPLETE_CHANNEL_ID = "rest_timer_complete_v2"
-        private val LEGACY_CHANNEL_IDS =
-            listOf("rest_timer_running_lockscreen", "rest_timer_complete_app_controlled")
-        private const val OPEN_APP_REQUEST_CODE = 2101
         private const val REST_NOTIFICATION_ID = 1
-        private const val RANGE = 100_000
-        private const val ALARM_BASE = 207_000
-        private const val DISMISS_BASE = 307_000
-        private const val OPEN_BASE = 407_000
+
+        fun completionChannelBlocked(context: Context): Boolean =
+            context.getSystemService(NotificationManager::class.java)
+                .getNotificationChannel(COMPLETE_CHANNEL_ID)?.importance ==
+                NotificationManager.IMPORTANCE_NONE
 
         @Volatile
         private var channelsCreated = false

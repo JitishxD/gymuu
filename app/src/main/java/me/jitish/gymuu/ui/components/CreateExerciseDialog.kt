@@ -1,6 +1,6 @@
 package me.jitish.gymuu.ui.components
 
-import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,11 +11,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,122 +55,115 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.core.net.toUri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.jitish.gymuu.FilePicker
 import me.jitish.gymuu.data.routine.CreateExerciseDraft
 import me.jitish.gymuu.data.routine.CustomExercise
+import me.jitish.gymuu.data.routine.isRemoteMedia
+import me.jitish.gymuu.ui.exercise.TIME_INPUT_PATTERN
+import me.jitish.gymuu.ui.media.PickedMedia
+import me.jitish.gymuu.ui.media.checkPickedMedia
 import me.jitish.gymuu.ui.media.inferExerciseMediaMimeType
-import me.jitish.gymuu.ui.media.isVideoMimeType
-import me.jitish.gymuu.ui.media.isWebMediaLink
 import me.jitish.gymuu.ui.media.mediaAttachmentLabel
-import me.jitish.gymuu.ui.media.pickedMediaError
-import me.jitish.gymuu.ui.media.pickedMediaTypeError
+import me.jitish.gymuu.ui.media.savePickedMedia
 import me.jitish.gymuu.ui.media.webMediaLinkError
 import me.jitish.gymuu.ui.theme.GymuuBorder
 import me.jitish.gymuu.ui.theme.GymuuCard
 import me.jitish.gymuu.ui.theme.GymuuCardAlt
 import me.jitish.gymuu.ui.theme.GymuuDanger
 import me.jitish.gymuu.ui.theme.GymuuMuted
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 @Composable
 internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Unit, onConfirm: (CreateExerciseDraft) -> Unit) {
-    val context = LocalContext.current
+    val context = LocalContext.current.applicationContext
     var name by rememberSaveable(initial?.id, stateSaver = TextFieldValue.Saver) {
         mutableStateOf(textFieldValueAtEnd(initial?.name.orEmpty()))
     }
     var sets by rememberSaveable(initial?.id) { mutableIntStateOf(initial?.sets ?: 3) }
-    var reps by rememberSaveable(initial?.id) { mutableStateOf(initial?.reps.orEmpty()) }
-    var rest by rememberSaveable(initial?.id) { mutableStateOf(initial?.rest.orEmpty()) }
+    var reps by rememberSaveable(initial?.id, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(textFieldValueAtEnd(initial?.reps.orEmpty()))
+    }
+    var rest by rememberSaveable(initial?.id, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(textFieldValueAtEnd(initial?.rest.orEmpty()))
+    }
     val initialMediaUrl = initial?.mediaUrl.orEmpty()
-    val initialMediaMimeType = initial?.mediaMimeType
-        ?: inferExerciseMediaMimeType(initialMediaUrl, null)
-        ?: ""
-    val initialMediaIsLink = initialMediaUrl.isWebMediaLink()
-    // Media state is keyed on the stored media as well as the id: launcher image result
-    // restores this dialog after a process stop, and keying on the id alone would bring
-    // back the media the exercise had before it was last saved.
+    val initialMediaIsLink = initialMediaUrl.isRemoteMedia()
     var mediaMode by rememberSaveable(initial?.id, initial?.mediaUrl, initial?.mediaMimeType) {
         mutableStateOf(if (initialMediaIsLink) MEDIA_MODE_LINK else MEDIA_MODE_UPLOAD)
     }
-    var uploadedMediaUrl by rememberSaveable(initial?.id, initial?.mediaUrl, initial?.mediaMimeType) {
-        mutableStateOf(if (initialMediaIsLink) "" else initialMediaUrl)
+    var pickedUrl by rememberSaveable(initial?.id, initial?.mediaUrl, initial?.mediaMimeType) {
+        mutableStateOf<String?>(null)
     }
-    var uploadedMediaMimeType by rememberSaveable(initial?.id, initial?.mediaUrl, initial?.mediaMimeType) {
-        mutableStateOf(if (initialMediaIsLink) "" else initialMediaMimeType)
-    }
-    var linkMediaUrl by rememberSaveable(initial?.id, initial?.mediaUrl, initial?.mediaMimeType) {
-        mutableStateOf(if (initialMediaIsLink) initialMediaUrl else "")
-    }
-    var linkMediaMimeType by rememberSaveable(initial?.id, initial?.mediaUrl, initial?.mediaMimeType) {
-        mutableStateOf(if (initialMediaIsLink) initialMediaMimeType else "")
+    var linkMediaUrl by rememberSaveable(initial?.id, initial?.mediaUrl, stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(textFieldValueAtEnd(if (initialMediaIsLink) initialMediaUrl else ""))
     }
     var mediaRemoved by rememberSaveable(initial?.id, initial?.mediaUrl, initial?.mediaMimeType) {
         mutableStateOf(false)
     }
-    var mediaErrorMessage by rememberSaveable(initial?.id, initial?.mediaUrl, initial?.mediaMimeType) {
-        mutableStateOf<String?>(null)
-    }
-    var validatingMedia by rememberSaveable(initial?.id, initial?.mediaUrl, initial?.mediaMimeType) {
-        mutableStateOf(false)
-    }
-    var mediaValidationToken by remember { mutableIntStateOf(0) }
+    var pickNumber by remember { mutableIntStateOf(0) }
     var expanded by remember { mutableStateOf(false) }
-    val mediaValidationScope = rememberCoroutineScope()
-    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri ?: return@rememberLauncherForActivityResult
-        val detectedMimeType = context.contentResolver.getType(uri)
-        val candidateMimeType = inferExerciseMediaMimeType(uri.toString(), detectedMimeType)
-
-        // Apply the pick synchronously. Validating asynchronously used to be the only path
-        // that stored the URL, so a pick could be lost (coroutine cancelled or superseded)
-        // and CONFIRM then silently saved the previous media.
-        runCatching {
-            context.contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf<Job?>(null) }
+    fun selectMedia(uri: Uri?) {
+        uri ?: return
         mediaMode = MEDIA_MODE_UPLOAD
-        mediaRemoved = false
-        uploadedMediaUrl = uri.toString()
-        uploadedMediaMimeType = candidateMimeType.orEmpty()
-        mediaErrorMessage = pickedMediaTypeError(candidateMimeType)
-        validatingMedia = mediaErrorMessage == null && candidateMimeType.isVideoMimeType()
+        pickedUrl = uri.toString()
+        pickNumber++
+    }
+    val filePicker = rememberLauncherForActivityResult(FilePicker, ::selectMedia)
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), ::selectMedia)
 
-        mediaValidationToken += 1
-        val validationToken = mediaValidationToken
-        if (!validatingMedia) return@rememberLauncherForActivityResult
-        mediaValidationScope.launch {
-            val validationError = withContext(Dispatchers.IO) {
-                pickedMediaError(context, uri, candidateMimeType)
-            }
-            if (validationToken != mediaValidationToken) {
-                return@launch
-            }
-            validatingMedia = false
-            // The pick stays selected; an unreadable video only blocks CONFIRM.
-            mediaErrorMessage = validationError
+    // Restore and revalidate the selection, but never replay confirmation after recreation.
+    val upload = pickedUrl.takeIf { mediaMode == MEDIA_MODE_UPLOAD }
+    var checked by remember(upload, pickNumber) { mutableStateOf<PickedMedia?>(null) }
+    var copyError by remember(upload, pickNumber) { mutableStateOf<String?>(null) }
+    if (upload != null) {
+        LaunchedEffect(upload, pickNumber) {
+            checked = withContext(Dispatchers.IO) { checkPickedMedia(context, upload.toUri()) }
         }
     }
-    val activeMediaUrl = if (mediaMode == MEDIA_MODE_LINK) linkMediaUrl else uploadedMediaUrl
-    val activeMediaMimeType = if (mediaMode == MEDIA_MODE_LINK) linkMediaMimeType else uploadedMediaMimeType
-    val selectedMediaUrl = activeMediaUrl.takeIf { it.isNotBlank() }
-        ?: initialMediaUrl.takeIf { !mediaRemoved && it.isNotBlank() }
-        ?: ""
-    val selectedMediaMimeType = activeMediaMimeType.takeIf { it.isNotBlank() }
-        ?: initialMediaMimeType.takeIf { selectedMediaUrl == initialMediaUrl }
-        ?: ""
-    val mediaCanConfirm = !validatingMedia &&
-        mediaErrorMessage == null &&
-        (selectedMediaUrl.isBlank() || selectedMediaMimeType.isNotBlank())
+    val validatingMedia = upload != null && checked == null
+    val selectedMediaUrl = upload ?: linkMediaUrl.text.trim().takeIf {
+        mediaMode == MEDIA_MODE_LINK && it.isNotBlank()
+    } ?: initialMediaUrl.takeUnless { mediaRemoved }.orEmpty()
+    val unchanged = upload == null && selectedMediaUrl == initialMediaUrl
+    val selectedMediaMimeType = when {
+        upload != null -> checked?.mimeType
+        unchanged -> initial?.mediaMimeType
+        else -> inferExerciseMediaMimeType(selectedMediaUrl, null)
+    }
+    val mediaErrorMessage = when {
+        upload != null -> checked?.error
+        unchanged -> null
+        else -> webMediaLinkError(selectedMediaUrl, selectedMediaMimeType)
+    }
+    val validRest = rest.text == initial?.rest || rest.text.isBlank() ||
+        (rest.text.any(Char::isDigit) && TIME_INPUT_PATTERN.matches(rest.text.trim()))
+    val canConfirm = name.text.isNotBlank() && validRest && !validatingMedia && mediaErrorMessage == null
 
-    Dialog(onDismissRequest = onDismiss) {
+    fun dismiss() {
+        saving?.cancel()
+        onDismiss()
+    }
+
+    Dialog(onDismissRequest = ::dismiss) {
         Surface(shape = RoundedCornerShape(28.dp), color = GymuuCard, border = BorderStroke(1.dp, GymuuBorder), modifier = Modifier.fillMaxWidth()) {
+            if (saving != null) {
+                Column(Modifier.padding(22.dp)) {
+                    Text("Saving media…", color = Color.White)
+                    TextButton(onClick = ::dismiss) { Text("CANCEL", color = Color.White) }
+                }
+                return@Surface
+            }
             Column(
                 Modifier
                     .padding(22.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(scroll),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Text(
@@ -176,14 +172,14 @@ internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Uni
                     fontSize = 24.sp,
                     fontWeight = FontWeight.SemiBold
                 )
-                GymuuInput(label = "NAME", value = name, onValueChange = { name = it }, placeholder = "e.g. Bench Press", autoFocus = true)
+                GymuuInput(label = "NAME", value = name, onValueChange = { name = it }, placeholder = "e.g. Bench Press", autoFocus = copyError == null)
                 Column {
                     Text("SETS", color = GymuuMuted, fontSize = 14.sp, letterSpacing = 1.sp)
                     Box {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(58.dp)
+                                .heightIn(min = 58.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .border(1.dp, GymuuBorder, RoundedCornerShape(10.dp))
                                 .clickable { expanded = true }
@@ -209,82 +205,48 @@ internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Uni
                     onValueChange = { reps = it },
                     placeholder = "e.g. 10",
                     trailing = { Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = GymuuMuted) },
-                    helper = "Press <-> to enter a range (e.g. 10-12)."
+                    helper = "Enter a number or a range, such as 10-12."
                 )
                 GymuuInput(
                     label = "REST (MIN)",
                     value = rest,
                     onValueChange = { rest = it },
                     placeholder = "e.g. 1:30 or 2",
-                    trailing = { Icon(Icons.Default.Timer, contentDescription = null, tint = GymuuMuted) }
+                    trailing = { Icon(Icons.Default.Timer, contentDescription = null, tint = GymuuMuted) },
+                    helper = if (validRest) null else "Use minutes or minutes:seconds, for example 1:30."
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("MEDIA", color = GymuuMuted, fontSize = 14.sp, letterSpacing = 1.sp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         MediaModeButton(
                             label = "UPLOAD",
                             icon = Icons.Default.UploadFile,
                             selected = mediaMode == MEDIA_MODE_UPLOAD,
-                            onClick = {
-                                mediaMode = MEDIA_MODE_UPLOAD
-                                mediaErrorMessage = null
-                            },
-                            modifier = Modifier.weight(1f)
+                            onClick = { mediaMode = MEDIA_MODE_UPLOAD },
+                            modifier = Modifier.weight(1f).widthIn(min = 126.dp)
                         )
                         MediaModeButton(
                             label = "LINK",
                             icon = Icons.Default.Link,
                             selected = mediaMode == MEDIA_MODE_LINK,
-                            onClick = {
-                                mediaMode = MEDIA_MODE_LINK
-                                mediaErrorMessage = webMediaLinkError(linkMediaUrl, linkMediaMimeType.takeIf { it.isNotBlank() })
-                            },
-                            modifier = Modifier.weight(1f)
+                            onClick = { mediaMode = MEDIA_MODE_LINK },
+                            modifier = Modifier.weight(1f).widthIn(min = 126.dp)
                         )
                     }
                     if (mediaMode == MEDIA_MODE_UPLOAD) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF151515),
-                            border = BorderStroke(1.dp, GymuuBorder),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(58.dp)
-                                .clickable {
-                                    mediaPicker.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                                    )
-                                }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Icon(Icons.Default.AttachFile, contentDescription = null, tint = GymuuMuted)
-                                Text(
-                                    text = when {
-                                        uploadedMediaUrl.isBlank() -> "CHOOSE FILE"
-                                        else -> mediaAttachmentLabel(uploadedMediaUrl, uploadedMediaMimeType)
-                                    },
-                                    color = if (uploadedMediaUrl.isBlank()) GymuuMuted else Color.White,
-                                    fontSize = 16.sp,
-                                    letterSpacing = 1.sp,
-                                    modifier = Modifier.weight(1f)
-                                )
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+                            TextButton(onClick = { filePicker.launch(Unit) }) {
+                                Text("CHOOSE FILE", color = Color.White)
+                            }
+                            TextButton(onClick = { photos.launch(PickVisualMediaRequest()) }) {
+                                Text("PHOTOS", color = Color.White)
                             }
                         }
                     } else {
                         GymuuInput(
                             label = "WEB LINK",
                             value = linkMediaUrl,
-                            onValueChange = { value ->
-                                linkMediaUrl = value
-                                val mimeType = inferExerciseMediaMimeType(value, null)
-                                linkMediaMimeType = mimeType.orEmpty()
-                                mediaRemoved = false
-                                mediaErrorMessage = webMediaLinkError(value, mimeType)
-                            },
+                            onValueChange = { linkMediaUrl = it },
                             placeholder = "https://example.com/demo.mp4",
                             trailing = { Icon(Icons.Default.Link, contentDescription = null, tint = GymuuMuted) }
                         )
@@ -300,15 +262,11 @@ internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Uni
                                 modifier = Modifier.weight(1f)
                             )
                             TextButton(onClick = {
-                                if (mediaMode == MEDIA_MODE_LINK) {
-                                    linkMediaUrl = ""
-                                    linkMediaMimeType = ""
-                                } else {
-                                    uploadedMediaUrl = ""
-                                    uploadedMediaMimeType = ""
+                                if (mediaMode == MEDIA_MODE_LINK || linkMediaUrl.text == selectedMediaUrl) {
+                                    linkMediaUrl = TextFieldValue()
                                 }
+                                if (upload != null) pickedUrl = null
                                 mediaRemoved = true
-                                mediaErrorMessage = null
                             }) {
                                 Icon(Icons.Default.Close, contentDescription = null, tint = GymuuMuted)
                                 Text("REMOVE", color = GymuuMuted, letterSpacing = 1.sp)
@@ -316,28 +274,33 @@ internal fun CreateExerciseDialog(initial: CustomExercise?, onDismiss: () -> Uni
                         }
                     }
                     if (validatingMedia) {
-                        Text("Checking video compatibility...", color = GymuuMuted, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text("Checking media…", color = GymuuMuted, fontSize = 12.sp, lineHeight = 16.sp)
                     }
-                    mediaErrorMessage?.let { message ->
+                    (mediaErrorMessage ?: copyError)?.let { message ->
                         Text(message, color = GymuuDanger, fontSize = 12.sp, lineHeight = 16.sp)
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("CANCEL", color = Color.White, letterSpacing = 1.sp) }
-                    TextButton(enabled = mediaCanConfirm, onClick = {
-                        onConfirm(
-                            CreateExerciseDraft(
-                                id = initial?.id,
-                                name = name.text,
-                                sets = sets,
-                                reps = reps,
-                                rest = rest,
-                                mediaUrl = selectedMediaUrl.trim().takeIf { it.isNotBlank() },
-                                mediaMimeType = selectedMediaMimeType.trim().takeIf { it.isNotBlank() }
-                            )
+                Spacer(Modifier.heightIn(min = 16.dp))
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = ::dismiss) { Text("CANCEL", color = Color.White, letterSpacing = 1.sp) }
+                    TextButton(enabled = canConfirm, onClick = {
+                        if (saving != null) return@TextButton
+                        val draft = CreateExerciseDraft(
+                            id = initial?.id, name = name.text.trim(), sets = sets, reps = reps.text, rest = rest.text,
+                            mediaUrl = selectedMediaUrl.takeIf { it.isNotBlank() },
+                            mediaMimeType = selectedMediaMimeType
                         )
-                    }) { Text("CONFIRM", color = if (mediaCanConfirm) Color.White else GymuuMuted, letterSpacing = 1.sp) }
+                        if (upload == null) {
+                            onConfirm(draft)
+                        } else {
+                            saving = scope.launch {
+                                if (!savePickedMedia(context, draft, onConfirm)) {
+                                    copyError = "Could not save the file. Check storage and choose a readable file up to 64 MiB."
+                                    saving = null
+                                }
+                            }
+                        }
+                    }) { Text("CONFIRM", color = if (canConfirm) Color.White else GymuuMuted, letterSpacing = 1.sp) }
                 }
             }
         }
@@ -351,7 +314,7 @@ private fun MediaModeButton(label: String, icon: ImageVector, selected: Boolean,
         color = if (selected) Color.White else Color(0xFF151515),
         border = BorderStroke(1.dp, if (selected) Color.White else GymuuBorder),
         modifier = modifier
-            .height(46.dp)
+            .heightIn(min = 48.dp)
             .clickable(onClick = onClick)
     ) {
         Row(

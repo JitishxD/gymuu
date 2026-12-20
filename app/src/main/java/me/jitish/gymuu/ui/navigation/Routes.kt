@@ -3,7 +3,6 @@ package me.jitish.gymuu.ui.navigation
 import android.net.Uri
 
 internal object Routes {
-    const val START = "start"
     const val ROUTINES = "routines"
     const val SETTINGS = "settings"
     const val WORKOUT = "workout/{routineId}/{dayId}"

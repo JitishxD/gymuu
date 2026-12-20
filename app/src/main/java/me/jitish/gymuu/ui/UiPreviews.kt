@@ -1,5 +1,6 @@
 package me.jitish.gymuu.ui
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +25,6 @@ import me.jitish.gymuu.ui.components.CreateExerciseDialog
 import me.jitish.gymuu.ui.components.DividerLine
 import me.jitish.gymuu.ui.components.EmptyState
 import me.jitish.gymuu.ui.components.GymuuFab
-import me.jitish.gymuu.ui.components.GymuuLogo
 import me.jitish.gymuu.ui.components.AppNavigationDrawer
 import me.jitish.gymuu.ui.components.RoutineRow
 import me.jitish.gymuu.ui.components.SearchBox
@@ -104,7 +104,7 @@ private fun PreviewFrame(content: @Composable () -> Unit) {
 @Composable
 private fun GymuuLogoPreview() {
     PreviewFrame {
-        GymuuLogo()
+        AppIconBadge()
     }
 }
 
@@ -148,7 +148,7 @@ private fun TopTitleBarPreview() {
 @Composable
 private fun SearchBoxPreview() {
     PreviewFrame {
-        SearchBox(query = "bench", onQueryChange = {})
+        SearchBox(rememberTextFieldState("bench"))
     }
 }
 

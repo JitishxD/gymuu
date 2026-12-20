@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,7 @@ internal fun WorkoutBulkActionBar(
     selectedCount: Int,
     exerciseCount: Int,
     copiedCount: Int,
+    cutPending: Boolean,
     onSelectAll: () -> Unit,
     onCopy: () -> Unit,
     onCut: () -> Unit,
@@ -55,46 +57,52 @@ internal fun WorkoutBulkActionBar(
     val canPaste = copiedCount > 0
     val statusText = when {
         hasSelection -> "$selectedCount SELECTED"
+        cutPending -> "$copiedCount CUT"
         canPaste -> "$copiedCount COPIED"
         else -> "$exerciseCount EXERCISES"
     }
 
-    Row(
+    FlowRow(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(GymuuCard)
             .border(BorderStroke(1.dp, GymuuBorder), RoundedCornerShape(8.dp))
-            .padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = statusText,
             color = if (hasSelection || canPaste) Color.White else GymuuMuted,
             fontSize = 14.sp,
             letterSpacing = 1.sp,
-            modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        CompactIconButton(enabled = canSelectAll, onClick = onSelectAll) {
-            Icon(Icons.Default.SelectAll, contentDescription = "Select all exercises", tint = actionTint(canSelectAll), modifier = Modifier.size(22.dp))
-        }
-        CompactIconButton(enabled = hasSelection, onClick = onCopy) {
-            Icon(Icons.Default.ContentCopy, contentDescription = "Copy selected exercises", tint = actionTint(hasSelection), modifier = Modifier.size(22.dp))
-        }
-        CompactIconButton(enabled = hasSelection, onClick = onCut) {
-            Icon(Icons.Default.ContentCut, contentDescription = "Cut selected exercises", tint = actionTint(hasSelection), modifier = Modifier.size(22.dp))
-        }
-        CompactIconButton(enabled = canPaste, onClick = onPaste) {
-            Icon(Icons.Default.ContentPaste, contentDescription = "Paste copied exercises", tint = actionTint(canPaste), modifier = Modifier.size(22.dp))
-        }
-        CompactIconButton(enabled = hasSelection, onClick = onDelete) {
-            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete selected exercises", tint = if (hasSelection) GymuuDanger else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(22.dp))
-        }
-        CompactIconButton(onClick = onClear) {
-            Icon(Icons.Default.Close, contentDescription = "Close bulk actions", tint = Color.White, modifier = Modifier.size(22.dp))
+        FlowRow {
+            if (selectionMode) {
+                CompactIconButton(enabled = canSelectAll, onClick = onSelectAll) {
+                    Icon(Icons.Default.SelectAll, contentDescription = "Select all exercises", tint = actionTint(canSelectAll), modifier = Modifier.size(22.dp))
+                }
+                CompactIconButton(enabled = hasSelection, onClick = onCopy) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = "Copy selected exercises", tint = actionTint(hasSelection), modifier = Modifier.size(22.dp))
+                }
+                CompactIconButton(enabled = hasSelection, onClick = onCut) {
+                    Icon(Icons.Default.ContentCut, contentDescription = "Cut selected exercises", tint = actionTint(hasSelection), modifier = Modifier.size(22.dp))
+                }
+                CompactIconButton(enabled = hasSelection, onClick = onDelete) {
+                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete selected exercises", tint = if (hasSelection) GymuuDanger else GymuuMuted.copy(alpha = 0.4f), modifier = Modifier.size(22.dp))
+                }
+            }
+            if (canPaste) {
+                CompactIconButton(onClick = onPaste) {
+                    Icon(Icons.Default.ContentPaste, contentDescription = "Paste exercises", tint = Color.White, modifier = Modifier.size(22.dp))
+                }
+            }
+            CompactIconButton(onClick = onClear) {
+                Icon(Icons.Default.Close, contentDescription = "Close bulk actions", tint = Color.White, modifier = Modifier.size(22.dp))
+            }
         }
     }
 }
@@ -108,7 +116,7 @@ internal fun PastePlacementDialog(
     onPasteAfter: () -> Unit
 ) {
     val exerciseLabel = anchor.exerciseName.ifBlank { "this exercise" }
-    val copiedLabel = if (copiedCount == 1) "1 copied exercise" else "$copiedCount copied exercises"
+    val copiedLabel = if (copiedCount == 1) "1 exercise" else "$copiedCount exercises"
 
     AlertDialog(
         onDismissRequest = onDismiss,

@@ -11,6 +11,3 @@ internal fun normalizeRest(rest: String): String {
     if (clean.isBlank()) return "1:30"
     return if (clean.contains(":")) clean else "$clean:00"
 }
-
-internal fun Any?.safeString(): String = this as? String ?: ""
-

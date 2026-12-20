@@ -22,6 +22,13 @@ class RestTimeParsingTest {
 
     @Test fun clampsToMax() = assertEquals(5999, parseRestTimeToSeconds("200:00"))
 
+    @Test fun rejectsInvalidOrOverflowingImportedTimes() {
+        for (time in listOf("2147483647", "999999999999:00", "1:234", "1:2:3", "-1:12")) {
+            assertEquals(time, 0, parseRestTimeToSeconds(time))
+        }
+        assertEquals(5999, parseRestTimeToSeconds("9999:59"))
+    }
+
     @Test fun formatsWithoutLocaleDigits() {
         assertEquals("01:05", formatRestCountdown(65))
         assertEquals("00:00", formatRestCountdown(-3))

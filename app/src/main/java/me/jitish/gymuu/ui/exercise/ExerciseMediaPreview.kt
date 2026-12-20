@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -49,57 +50,41 @@ internal fun ExerciseMediaPreview(
     modifier: Modifier = Modifier,
     mimeType: String? = null,
     showVideoControls: Boolean = true,
-    resetKey: Any? = null,
-    playWhenActive: Boolean = false,
     mediaActive: Boolean = true
 ) {
     when {
-        url.isNullOrBlank() -> Box(modifier) { MediaPlaceholder() }
-        isVideoMedia(url, mimeType) && !showVideoControls -> Box(modifier) {
-            CoilImage(url = url, videoFrame = true, modifier = Modifier.matchParentSize())
-            Icon(
-                Icons.Default.PlayArrow,
-                null,
-                tint = Color.White,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(28.dp)
-            )
-        }
-
-        isVideoMedia(url, mimeType) -> CustomExerciseVideoPreview(
-            url = url, modifier = modifier, loop = true, showControls = true,
-            resetKey = resetKey, playWhenActive = playWhenActive, mediaActive = mediaActive
-        )
-
-        else -> CoilImage(url = url, videoFrame = false, modifier = modifier)
+        !mediaActive -> Box(modifier)
+        url.isNullOrBlank() || !isVideoMedia(url, mimeType) -> GifPreview(url, modifier)
+        showVideoControls -> CustomExerciseVideoPlayer(url, modifier)
+        else -> CoilImage(url, modifier, videoFrame = true)
     }
 }
 
 @Composable
 internal fun GifPreview(url: String?, modifier: Modifier = Modifier) {
-    if (url.isNullOrBlank()) Box(modifier) { MediaPlaceholder() } else CoilImage(
-        url,
-        videoFrame = false,
-        modifier = modifier
-    )
+    if (url.isNullOrBlank()) Box(modifier) { MediaPlaceholder() } else CoilImage(url, modifier)
 }
 
 @Composable
-private fun CoilImage(url: String, videoFrame: Boolean, modifier: Modifier) {
-    val context = LocalContext.current.applicationContext
-    val loader = remember { SharedImageLoader.get(context) }
-    var loading by remember(url) { mutableStateOf(true) }
-    var failed by remember(url) { mutableStateOf(false) }
-    val request = remember(url, videoFrame) {
-        ImageRequest.Builder(context)
-            .data(url)
-            .crossfade(false)
-            .allowHardware(!videoFrame && !url.endsWith(".gif", ignoreCase = true))
-            .apply { if (videoFrame) videoFrameMillis(0) }
-            .build()
-    }
-    Box(modifier) {
+private fun CoilImage(url: String, modifier: Modifier, videoFrame: Boolean = false) {
+    var visible by remember { mutableStateOf(false) }
+    Box(
+        modifier.onVisibilityChanged(minFractionVisible = 0f) { visible = it },
+        contentAlignment = Alignment.Center
+    ) {
+        if (!visible) return@Box
+        val context = LocalContext.current.applicationContext
+        val loader = remember { SharedImageLoader.get(context) }
+        var loading by remember(url, videoFrame) { mutableStateOf(true) }
+        var failed by remember(url, videoFrame) { mutableStateOf(false) }
+        val request = remember(url, videoFrame) {
+            ImageRequest.Builder(context)
+                .data(url)
+                .crossfade(false)
+                .allowHardware(!videoFrame && !url.endsWith(".gif", ignoreCase = true))
+                .apply { if (videoFrame) videoFrameMillis(0) }
+                .build()
+        }
         AsyncImage(
             model = request,
             imageLoader = loader,
@@ -110,21 +95,14 @@ private fun CoilImage(url: String, videoFrame: Boolean, modifier: Modifier) {
             onSuccess = { loading = false; failed = false },
             onError = { loading = false; failed = true }
         )
-        if (loading) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(Color.White),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(
-                    color = GymuuMuted,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(28.dp)
-                )
+        when {
+            loading -> {
+                Box(Modifier.matchParentSize().background(Color.White))
+                CircularProgressIndicator(color = GymuuMuted, strokeWidth = 2.dp, modifier = Modifier.size(28.dp))
             }
+            failed -> MediaPlaceholder()
+            videoFrame -> Icon(Icons.Default.PlayArrow, null, tint = Color.White, modifier = Modifier.size(28.dp))
         }
-        if (failed) MediaPlaceholder()
     }
 }
 
@@ -138,7 +116,7 @@ internal fun ExerciseMediaFullscreenDialog(url: String, mimeType: String?, onDis
             .fillMaxSize()
             .background(Color.Black)) {
             if (isVideoMedia(url, mimeType)) {
-                CustomExerciseFullscreenVideoPlayer(url = url, modifier = Modifier.fillMaxSize())
+                CustomExerciseVideoPlayer(url, Modifier.fillMaxSize(), fullscreen = true)
             } else {
                 GifPreview(url = url, modifier = Modifier.fillMaxSize())
             }

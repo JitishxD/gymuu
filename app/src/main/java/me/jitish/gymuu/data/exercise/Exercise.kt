@@ -1,5 +1,8 @@
 package me.jitish.gymuu.data.exercise
 
+import androidx.annotation.Keep
+
+@Keep
 data class Exercise(
     val exerciseId: String = "",
     val name: String = "",

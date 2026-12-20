@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -132,11 +133,15 @@ private fun VibrationIntensityPanel(
             )
         }
 
+        val value = VibrationIntensity.entries.indexOf(intensity).toFloat()
+        val slider = rememberSliderState(
+            value = value, trackRange = 0f..VibrationIntensity.entries.lastIndex.toFloat(),
+            steps = VibrationIntensity.entries.size - 2
+        )
+        slider.value = value
         Slider(
-            value = VibrationIntensity.entries.indexOf(intensity).toFloat(),
+            state = slider,
             onValueChange = { onIntensityChange(VibrationIntensity.fromSliderValue(it)) },
-            valueRange = 0f..VibrationIntensity.entries.lastIndex.toFloat(),
-            steps = VibrationIntensity.entries.size - 2,
             colors = SliderDefaults.colors(
                 thumbColor = Color.White,
                 activeTrackColor = Color.White,
